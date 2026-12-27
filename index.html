@@ -125,7 +125,10 @@ function show() {
         const fresh = students.find(x => x.ref.id === s.ref.id);
         drawQR(document.getElementById("qr-" + s.ref.id), fresh);
       })),
-      button(s.active === "false" ? "Reactivate ID" : "Deactivate ID", () => run(() => publish(s, { active: s.active === "false" }))),
+      button(s.active === "false" ? "Reactivate ID" : "Deactivate ID", () => {
+        const off = s.active === "false";
+        if (off || confirm("Deactivate the ID of " + s.studentname + "?")) run(() => publish(s, { active: off }));
+      }),
       qr);
     label.after(...(s.photo ? [button("Remove photo", () => {
       if (confirm("Remove this photo?")) run(() => publish(s, { photo: "" }));
@@ -139,7 +142,13 @@ function show() {
   if (!found.length) $("list").textContent = students.length ? "No match found." : "No records yet. Add one above.";
 }
 
+// Once saved, the logo and stamp are locked so they stay the same on every card
+async function lockSchool() {
+  const d = await db.collection("verify").doc("school").get({ source: "server" });
+  for (const k of ["logo", "stamp"]) $(k).parentElement.hidden = !!(d.exists && d.data()[k]);
+}
 async function load() {
+  await lockSchool();
   const snap = await db.collection("STUDENTS").get();
   students = snap.docs.map(d => {
     const s = { studentname: "", admissionnumber: "", ref: d.ref, raw: d.data() };
@@ -404,6 +413,8 @@ $("schoolBtn").onclick = () => run(async () => {
   for (const k of ["logo", "stamp", "headSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
   if (!Object.keys(data).length) return say("Choose an image first.");
   await db.collection("verify").doc("school").set(data, { merge: true });
+  await lockSchool();
+  $("headSign").value = "";
   say("School images saved.");
 });
 $("addBtn").onclick = async () => {
@@ -415,6 +426,7 @@ $("addBtn").onclick = async () => {
     await load();
     data.admissionNumber ||= nextCode(data.cardType);
     if (students.some(o => o.admissionnumber === data.admissionNumber)) throw new Error("that ID number is already used.");
+    data.active = true;
     data.photo = await shrink($("photo").files[0]);
     await db.collection("STUDENTS").add(data);
     $("photo").value = "";
