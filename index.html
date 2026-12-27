@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brilliant School Digital ID</title>
+<style>
+:root{--ink:#14284b;--paper:#eef2f8;--card:#fff;--gold:#f2b705;--line:#c9d3e3}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+header{background:var(--ink);color:#fff;padding:18px 16px;border-bottom:6px solid var(--gold)}
+h1{margin:0;font-size:1.3rem}
+main{max-width:520px;margin:auto;padding:16px}
+input,select,button{width:100%;padding:12px;margin:5px 0;font:inherit;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+button{background:var(--ink);color:#fff;font-weight:600;border:0}
+details{margin:12px 0}summary{font-weight:600;padding:8px 0}
+.id{background:var(--card);border:1px solid var(--line);border-top:10px solid var(--ink);border-radius:10px;padding:14px;margin:12px 0}
+.id h2{margin:0 0 8px;font-size:1.15rem}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0}dd{margin:0;font-weight:600}
+#msg{font-weight:600;min-height:1.5em}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><h1>Brilliant School Digital ID</h1></header>
+<main>
+<p id="msg" role="status"></p>
+<section id="login">
+  <input id="email" type="email" placeholder="Admin email">
+  <input id="password" type="password" placeholder="Password">
+  <button id="loginBtn">Log in</button>
+</section>
+<section id="dash" hidden>
+  <details>
+    <summary>Add a student</summary>
+    <input id="studentName" placeholder="Student name">
+    <input id="admissionNumber" placeholder="Admission number">
+    <input id="class" placeholder="Class">
+    <select id="gender"><option value="">Gender</option><option>Male</option><option>Female</option></select>
+    <input id="dateOfBirth" placeholder="Date of birth (DD/MM/YYYY)">
+    <input id="studentPhone" type="tel" placeholder="Student phone">
+    <button id="addBtn">Add student</button>
+  </details>
+  <input id="search" placeholder="Search by name or admission number">
+  <div id="list"></div>
+  <button id="logoutBtn">Log out</button>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const say = text => $("msg").textContent = text;
+if (!window.firebase) { say("Couldn't load Firebase. Check your internet and reload."); }
+firebase.initializeApp({
+  apiKey: "AIzaSyCDa6Ks6yvZkd4tLkbaYvpBGOmmlwLavJc",
+  authDomain: "brilliant-school-digital-id.firebaseapp.com",
+  projectId: "brilliant-school-digital-id",
+  storageBucket: "brilliant-school-digital-id.firebasestorage.app",
+  messagingSenderId: "579224697040",
+  appId: "1:579224697040:web:e7a430d732bf33a438c6d5"
+});
+const auth = firebase.auth(), db = firebase.firestore();
+const FIELDS = [["studentName","Name"],["admissionNumber","Admission no."],["class","Class"],["gender","Gender"],["dateOfBirth","Date of birth"],["studentPhone","Phone"]];
+// Matches old names like "Admission number" or "Studentname" too
+const clean = k => k.toLowerCase().replace(/[^a-z]/g, "");
+let students = [];
+
+function show() {
+  const q = $("search").value.toLowerCase();
+  const found = students.filter(s => (s.studentname + " " + s.admissionnumber).toLowerCase().includes(q));
+  $("list").replaceChildren(...found.map(s => {
+    const card = document.createElement("article"); card.className = "id";
+    const h = document.createElement("h2"); h.textContent = s.studentname || "No name";
+    const dl = document.createElement("dl");
+    FIELDS.slice(1).forEach(([key, label]) => {
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = label; dd.textContent = s[clean(key)] || "-"; dl.append(dt, dd);
+    });
+    card.append(h, dl); return card;
+  }));
+  if (!found.length) $("list").textContent = students.length ? "No match found." : "No students yet. Add one above.";
+}
+
+async function load() {
+  const snap = await db.collection("STUDENTS").get();
+  students = snap.docs.map(d => {
+    const s = { studentname: "", admissionnumber: "" };
+    for (const [k, v] of Object.entries(d.data())) s[clean(k)] = String(v);
+    return s;
+  });
+  show();
+}
+
+auth.onAuthStateChanged(async user => {
+  $("login").hidden = !!user; $("dash").hidden = true;
+  if (!user) return;
+  try {
+    const admin = await db.collection("admins").doc(user.uid).get();
+    if (!admin.exists) { await auth.signOut(); return say("This account is not an admin."); }
+    await load(); $("dash").hidden = false; say("");
+  } catch (e) { $("login").hidden = false; say("Couldn't load students: " + e.message); }
+});
+
+$("loginBtn").onclick = async () => {
+  say("Logging in...");
+  try { await auth.signInWithEmailAndPassword($("email").value.trim(), $("password").value); }
+  catch (e) { say("Login failed: " + e.message); }
+};
+$("logoutBtn").onclick = async () => { await auth.signOut(); students = []; $("list").replaceChildren(); $("password").value = ""; say(""); };
+$("search").oninput = show;
+$("addBtn").onclick = async () => {
+  const data = {};
+  FIELDS.forEach(([k]) => data[k] = $(k).value.trim());
+  if (!data.studentName || !data.admissionNumber) return say("Enter the student name and admission number.");
+  $("addBtn").disabled = true;
+  try {
+    await db.collection("STUDENTS").add(data);
+    FIELDS.forEach(([k]) => $(k).value = "");
+    await load(); say("Student added.");
+  } catch (e) { say("Couldn't add student: " + e.message); }
+  $("addBtn").disabled = false;
+};
+</script>
+</body>
+</html>
