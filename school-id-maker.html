@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School ID Maker</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+body{margin:0;background:#eef1f9;color:#15284b;font-family:Montserrat,sans-serif}
+main{max-width:640px;margin:auto;padding:14px}
+h1{font-size:22px}
+h2{font-size:16px;margin:20px 0 4px}
+label{display:block;font-size:13px;font-weight:700;margin-top:10px}
+input,select{box-sizing:border-box;width:100%;padding:10px;margin-top:4px;font:inherit;font-size:16px;border:1px solid #b9c2da;border-radius:6px;background:#fff;color:#15284b}
+canvas{width:100%;margin-top:16px}
+button{width:100%;padding:16px;margin-top:12px;border:0;border-radius:8px;background:#15284b;color:#fff;font:700 16px Montserrat,sans-serif}
+</style>
+</head>
+<body>
+<main>
+<h1>School ID Maker</h1>
+<form id="f" onsubmit="return false"></form>
+<canvas id="c" width="1984" height="2540" aria-label="ID card preview"></canvas>
+<button id="save">Save ID card (image)</button>
+</main>
+<script>
+const groups={
+School:[['school','School name'],['motto','Motto'],['values','Values (separate with commas)'],['logo','School logo','file'],['sign','Headteacher’s signature','file'],['stamp','School stamp (if separate)','file']],
+Staff:[['photo','Photo','file'],['zoom','Photo zoom','range',1,3,1],['up','Move photo up or down','range',-100,100,0],['surname','Surname'],['given','Given name'],['other','Other name'],['title','Job title'],['number','Staff number'],['dept','Department'],['gender','Gender'],['phone','Phone'],['cls','Class teacher of'],['holder','Holder’s signature','file'],['issued','Date issued (DD/MM/YYYY)'],['expiry','Expiry date (DD/MM/YYYY)']]};
+const f=document.getElementById('f'),c=document.getElementById('c'),x=c.getContext('2d'),v={},img={};
+for(const [g,list] of Object.entries(groups)){
+  f.insertAdjacentHTML('beforeend',`<h2>${g}</h2>`);
+  for(const [id,name,type='text',min,max,val] of list){
+    f.insertAdjacentHTML('beforeend',`<label>${name}<input id="${id}" type="${type}" ${type==='file'?'accept="image/*"':''} ${type==='range'?`min="${min}" max="${max}" step="0.05" value="${val}"`:''}></label>`);
+    const el=document.getElementById(id);
+    if(type==='file')el.onchange=()=>{const file=el.files[0];if(!file){delete img[id];return draw()}const i=new Image();i.onload=()=>{img[id]=i;draw()};i.onerror=()=>alert('That image could not be opened. Try a JPG or PNG.');i.src=URL.createObjectURL(file)};
+    else el.oninput=draw;
+  }
+}
+function text(t,px,py,size,color='#0f1c3f',weight=900,max=900,align='left'){
+  x.font=`${weight} ${size}px Montserrat,sans-serif`;x.fillStyle=color;x.textAlign=align;x.fillText(t,px,py,max);
+}
+function box(px,py,w,h,fill){x.fillStyle=fill;x.fillRect(px,py,w,h)}
+function grad(a,b,stops){const g=x.createLinearGradient(a,0,b,0);stops.forEach((s,i)=>g.addColorStop(i/(stops.length-1),s));return g}
+function fit(i,px,py,w,h,alpha=1){
+  if(!i)return;const s=Math.min(w/i.width,h/i.height);
+  x.save();x.globalAlpha=alpha;x.globalCompositeOperation='multiply';
+  x.drawImage(i,px+(w-i.width*s)/2,py+(h-i.height*s)/2,i.width*s,i.height*s);x.restore();
+}
+function circle(px,py,r,fill){x.beginPath();x.arc(px,py,r,0,7);x.fillStyle=fill;x.fill()}
+function card(top,footer,body){
+  x.save();x.translate(0,top);
+  x.beginPath();x.roundRect(0,0,992,625,38);x.clip();
+  box(0,0,992,625,grad(0,992,['#fcf0d0','#fbfcff','#dfe6f6']));
+  x.strokeStyle='#15284b10';x.lineWidth=1.5;
+  for(let r=40;r<700;r+=18){x.beginPath();x.arc(1000,480,r,0,7);x.stroke()}
+  fit(img.logo,330,170,320,340,.08);
+  box(0,0,992,147,grad(0,992,['#0b1840','#17285c','#2f5cb8']));
+  [[690,60,'#ffffff18'],[840,65,'#c9b45a66']].forEach(([px,w,col])=>{x.beginPath();x.moveTo(px,147);x.lineTo(px+90,0);x.lineTo(px+90+w,0);x.lineTo(px+w,147);x.fillStyle=col;x.fill()});
+  const gold=grad(0,992,['#d49a00','#ffda66','#f0b400','#ffe58a','#d49a00']);
+  box(0,147,992,9,gold);
+  circle(93,78,61,'#fff');fit(img.logo,45,30,96,96);
+  text(v.school.toUpperCase(),177,80,56,'#fff',900,785);
+  text(v.motto,179,121,27,'#f5b921',700,600);
+  body();
+  box(0,565,992,6,gold);box(0,571,992,54,grad(0,992,['#071233','#21448f','#071233']));
+  text(footer,496,606,23,'#fff',700,940,'center');
+  x.restore();
+}
+function field(label,value,px,py,w){text(label,px,py,19,'#21448f',700,w);text(value||'-',px,py+37,31,'#0f1c3f',900,w)}
+function draw(){
+  for(const e of f.querySelectorAll('input:not([type=file])'))v[e.id]=e.value.trim();
+  x.setTransform(2,0,0,2,0,0);x.clearRect(0,0,992,1270);
+  const vals=v.values.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean).join('  •  ');
+  card(0,vals,()=>{
+    circle(162,329,129,grad(33,291,['#ffe58a','#b88600']));circle(162,329,121,'#fff');
+    if(img.photo){const i=img.photo,s=Math.max(228/i.width,228/i.height)*v.zoom;
+      x.save();x.beginPath();x.arc(162,329,114,0,7);x.clip();
+      x.drawImage(i,162-i.width*s/2,329-i.height*s/2+Number(v.up),i.width*s,i.height*s);x.restore()}
+    box(47,479,230,49,grad(47,277,['#0b1840','#2f5cb8']));text('STAFF ID CARD',162,512,22,'#fff',700,210,'center');
+    field('SURNAME',v.surname.toUpperCase(),329,189,220);field('GIVEN NAME',v.given,564,189,205);field('OTHER NAME',v.other,785,189,190);
+    if(v.title){x.font='900 26px Montserrat,sans-serif';const w=Math.min(x.measureText(v.title.toUpperCase()).width+36,620);
+      box(329,243,w,43,grad(329,329+w,['#d49a00','#ffd34d']));text(v.title.toUpperCase(),347,274,26,'#0f1c3f',900,w-36)}
+    field('STAFF NUMBER',v.number,329,333,300);field('DEPARTMENT',v.dept.toUpperCase(),648,333,320);
+    field('GENDER',v.gender.toUpperCase(),329,416,300);field('PHONE',v.phone,648,416,320);
+    field('CLASS TEACHER OF',v.cls.toUpperCase(),648,499,320);
+    fit(img.holder,345,464,235,68);box(329,534,264,2,'#0f1c3f');text('Holder’s signature',461,558,18,'#0f1c3f',700,260,'center');
+  });
+  card(645,(v.school+' DIGITAL ID').toUpperCase(),()=>{
+    [`This card is the property of ${v.school}.`,'It is not transferable. If found, please','return it to the school.'].forEach((t,i)=>text(t,49,215+i*37,26,'#0f1c3f',700,600));
+    field('DATE ISSUED',v.issued,49,346,260);field('EXPIRY DATE',v.expiry,334,346,260);
+    fit(img.sign,70,438,190,88);fit(img.stamp,220,414,130,112);
+    box(70,530,392,2,'#0f1c3f');text('Headteacher’s signature & stamp',266,554,19,'#0f1c3f',700,390,'center');
+    box(680,192,274,274,'#e5ae0f');box(688,200,258,258,'#fff');
+    qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
+    const q=qrcode(0,'M');q.addData([v.school,v.number,v.surname,v.given,'Expires '+v.expiry].join('\n'));q.make();
+    const n=q.getModuleCount(),m=234/n;
+    for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))box(700+k*m,212+r*m,m+.3,m+.3,'#000');
+    text('SCAN FOR DETAILS',817,508,24,'#0f1c3f',900,270,'center');
+  });
+}
+document.getElementById('save').onclick=()=>c.toBlob(b=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download=`ID-${v.surname||'card'}-${v.number}.png`;a.click();
+});
+draw();
+document.fonts.load('900 20px Montserrat').then(()=>document.fonts.load('700 20px Montserrat')).then(draw,draw);
+</script>
+</body>
+</html>
