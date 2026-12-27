@@ -22,14 +22,29 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0}dd{margin:0
 img.photo{width:110px;height:130px;object-fit:cover;border-radius:6px;display:block;margin-bottom:8px}
 .qr img.code{width:200px;display:block;margin:auto}
 .big{font-size:1.4rem;font-weight:700;text-align:center}
-.full{text-align:center}.full dl{text-align:left;margin:10px 0}
-.full .logo{height:70px;max-width:100%;display:block;margin:auto}
-.full img.photo{width:140px;height:140px;border-radius:50%;border:4px solid var(--gold);margin:10px auto}
-.signs{display:flex;justify-content:space-between;align-items:flex-end;gap:6px;margin:12px 0;font-size:.75rem}
-.signs div{flex:1;min-width:0}.signs img{width:100%;height:60px;object-fit:contain;mix-blend-mode:multiply}
-.signs span{display:block;border-top:1px solid var(--ink)}
-.full .qr img.code{width:130px}
-@media print{header,#msg,.noprint{display:none!important}.full{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.card{container-type:inline-size;width:100%;aspect-ratio:85.6/53.98;position:relative;overflow:hidden;border-radius:3.7% / 5.9%;margin:12px 0;box-shadow:0 4px 14px #14284b40;background:linear-gradient(135deg,#fff 55%,#e3ebfa);-webkit-print-color-adjust:exact;print-color-adjust:exact;line-height:1.25}
+.card *{position:absolute;margin:0}
+.card img{object-fit:contain}
+.top{left:0;top:0;width:100%;height:23%;background:linear-gradient(100deg,#0b1a3a,#1f4592);border-bottom:1.2cqw solid var(--gold);color:#fff}
+.top img{left:3cqw;top:1.3cqw;width:11.6cqw;height:11.6cqw;background:#fff;border-radius:50%;padding:.5cqw}
+.school{left:17cqw;top:2cqw;font-size:5.4cqw;font-weight:800;letter-spacing:.2cqw;white-space:nowrap}
+.motto{left:17cqw;top:9cqw;font-size:2.6cqw;color:var(--gold);font-style:italic}
+.card img.face{left:4cqw;top:18.5cqw;width:25cqw;height:25cqw;border-radius:50%;object-fit:cover;border:1cqw solid var(--gold);background:#dde4f0}
+.type{left:3cqw;width:27cqw;top:45cqw;text-align:center;background:var(--ink);color:#fff;border-radius:2cqw;font-size:2.8cqw;font-weight:700;padding:.6cqw 0}
+.name{left:33cqw;top:17cqw;width:64cqw;font-size:4.6cqw;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card dl{left:33cqw;top:24.5cqw;width:64cqw;display:grid;grid-template-columns:19cqw 1fr;gap:.5cqw;font-size:2.9cqw}
+.card dt,.card dd{position:static;white-space:nowrap;overflow:hidden}.card dt{color:#5a6a8a}.card dd{font-weight:700}
+.card .sign{width:27cqw;height:10cqw;bottom:3.5cqw;border-bottom:.3cqw solid var(--ink);box-sizing:content-box;padding-bottom:0}
+.card .sign img{left:0;top:0;width:100%;height:100%;mix-blend-mode:multiply}
+.card .sign span{top:100%;width:100%;text-align:center;font-size:2cqw}
+.sign.holder{left:33cqw}.sign.head{left:36cqw}
+.strip{left:0;top:0;width:100%;height:9cqw;background:var(--ink);border-bottom:1cqw solid var(--gold)}
+.card .code{right:3cqw;top:13cqw;width:28cqw;height:28cqw}
+.scan{right:3cqw;width:28cqw;top:42cqw;text-align:center;font-size:2.3cqw;font-weight:700}
+.terms{left:4cqw;top:13cqw;width:60cqw;font-size:2.7cqw}
+.dates{left:4cqw;top:29cqw;width:60cqw;font-size:3cqw;font-weight:700;white-space:pre-line}
+.card img.stamp{left:8cqw;bottom:2cqw;width:22cqw;height:15cqw;mix-blend-mode:multiply}
+@media print{header,#msg,.noprint,.big{display:none!important}main{padding:0;margin:0}.card{width:85.6mm;box-shadow:none;border:1px solid #999;break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -208,38 +223,51 @@ async function verify(token) {
   try {
     const d = await db.collection("verify").doc(token).get({ source: "server" });
     if (!d.exists) return say("NOT FOUND: this is not a valid school ID.");
-    const p = d.data(), card = document.createElement("article"); card.className = "id full";
+    const p = d.data();
     const schoolDoc = await db.collection("verify").doc("school").get();
     const school = schoolDoc.exists ? schoolDoc.data() : {};
-    const add = (tag, text, cls) => {
-      const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; card.append(el); return el;
+    const el = (parent, tag, cls, text = "") => {
+      const e = document.createElement(tag); e.className = cls; e.textContent = text; parent.append(e); return e;
     };
-    const pic = (src, alt, cls) => {
-      const img = document.createElement("img"); img.src = src; img.alt = alt; img.className = cls || ""; return img;
+    const pic = (parent, src, alt, cls = "") => {
+      if (!src) return;
+      const img = el(parent, "img", cls); img.src = src; img.alt = alt;
+    };
+    const sign = (parent, src, label, cls) => {
+      const box = el(parent, "div", "sign " + cls); pic(box, src, label); el(box, "span", "", label);
     };
     const day = v => v ? v.split("-").reverse().join("/") : "-";
     const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    if (school.logo) card.append(pic(school.logo, "School logo", "logo"));
-    add("h2", "Brilliant School");
-    add("div", (p.type || "Student").toUpperCase() + " IDENTITY CARD");
-    if (p.photo) card.append(pic(p.photo, "Holder", "photo"));
-    add("h2", p.name);
-    const dl = add("dl", "");
-    [["ID number", p.number], ["Class / dept", p.group], ["Gender", p.gender], ["Date of birth", p.birth], ["Date issued", day(p.issued)], ["Expiry date", day(p.expiry)]].forEach(([label, value]) => {
-      const dt = document.createElement("dt"), dd = document.createElement("dd");
-      dt.textContent = label; dd.textContent = value || "-"; dl.append(dt, dd);
+
+    const front = document.createElement("article"); front.className = "card";
+    const top = el(front, "div", "top");
+    pic(top, school.logo, "School logo");
+    el(top, "div", "school", "BRILLIANT SCHOOL");
+    el(top, "div", "motto", "Knowledge is Power");
+    if (p.photo) pic(front, p.photo, "Holder", "face"); else el(front, "img", "face").alt = "";
+    el(front, "div", "type", (p.type || "Student").toUpperCase() + " ID");
+    el(front, "div", "name", p.name);
+    const dl = el(front, "dl", "");
+    [["ID number", p.number], ["Class / dept", p.group], ["Gender", p.gender], ["Date of birth", p.birth]].forEach(([label, value]) => {
+      el(dl, "dt", "", label); el(dl, "dd", "", value || "-");
     });
-    const signs = add("div", "", "signs");
-    [[p.signature, "Holder"], [school.stamp, "School stamp"], [school.headSign, "Headteacher"]].forEach(([src, label]) => {
-      const box = document.createElement("div"), name = document.createElement("span");
-      const img = pic(src || "", label); if (!src) img.style.visibility = "hidden";
-      name.textContent = label; box.append(img, name); signs.append(box);
-    });
-    const qr = add("div", "", "qr"); drawQR(qr, { verifytoken: token, admissionnumber: p.number });
-    qr.querySelector("a").remove();
-    add("p", !p.active ? "❌ ID NOT ACTIVE" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ VALID ID", "big");
+    sign(front, p.signature, "Holder's signature", "holder");
+
+    const back = document.createElement("article"); back.className = "card";
+    el(back, "div", "strip");
+    el(back, "div", "terms", "This card is the property of Brilliant School. It is not transferable. If found, please return it to the school.");
+    el(back, "div", "dates", "Date issued: " + day(p.issued) + "\nExpiry date: " + day(p.expiry));
+    pic(back, school.stamp, "School stamp", "stamp");
+    sign(back, school.headSign, "Headteacher", "head");
+    const holder = document.createElement("div");
+    drawQR(holder, { verifytoken: token, admissionnumber: p.number });
+    back.append(holder.querySelector("img"));
+    el(back, "div", "scan", "SCAN TO VERIFY");
+
+    const status = document.createElement("p"); status.className = "big";
+    status.textContent = !p.active ? "❌ ID NOT ACTIVE" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ VALID ID";
     const print = button("Print / Save as PDF", () => window.print()); print.className = "noprint";
-    $("verify").replaceChildren(card, print); say("");
+    $("verify").replaceChildren(status, front, back, print); say("");
   } catch (e) { say("Couldn't check this ID. Check your internet and reload."); }
 }
 
