@@ -43,9 +43,9 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <input id="studentName" placeholder="Full name">
     <input id="admissionNumber" placeholder="ID number (leave blank to create automatically)">
     <input id="class" placeholder="Class or department">
-    <select id="gender"><option value="">Gender</option><option>Male</option><option>Female</option></select>
+    <select id="gender"><option value="">Gender</option><option>MALE</option><option>FEMALE</option></select>
     <input id="dateOfBirth" placeholder="Date of birth (DD/MM/YYYY)">
-    <input id="studentPhone" type="tel" placeholder="Phone">
+    <div id="studentPhone"></div>
     <label>Photo <input id="photo" type="file" accept="image/*"></label>
     <button id="addBtn">Add</button>
   </details>
@@ -57,6 +57,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <button id="schoolBtn">Save school images</button>
   </details>
   <input id="search" placeholder="Search by name or admission number">
+  <select id="section"><option value="">All sections</option><option value="NURSERY">NURSERY</option><option value="LOWER">LOWER (P1 to P3)</option><option value="UPPER">UPPER (P4 to P7)</option></select>
   <div id="list"></div>
   <button id="logoutBtn">Log out</button>
 </section>
@@ -83,43 +84,47 @@ const FIELDS = [["studentName","Name"],["cardType","Type"],["admissionNumber","I
 // Matches old names like "Admission number" or "Studentname" too
 const clean = k => k.toLowerCase().replace(/[^a-z]/g, "");
 let students = [];
+const editing = new URLSearchParams(location.search).get("edit");
+// Nursery, Lower (P1-P3) or Upper (P4-P7), worked out from the class
+function sectionOf(group = "") {
+  if (/nursery|baby|middle|top/i.test(group)) return "NURSERY";
+  const m = group.match(/\b(?:p|primary)\s*\.?\s*([1-7])(?!\d)/i);
+  return m ? (m[1] <= 3 ? "LOWER" : "UPPER") : "";
+}
+const personSection = s => sectionOf(s.cardtype === "Staff" ? s.classled : s["class"]);
+const splitPhones = v => String(v || "").split(/[\/,;]+/).map(n => n.trim()).filter(Boolean);
+// Up to 3 phone boxes; saved together as "number / number"
+function phoneList(value) {
+  const wrap = document.createElement("div");
+  const add = button("+ Add another number", () => input(""));
+  add.type = "button";
+  function input(v) {
+    const i = document.createElement("input"); i.type = "tel"; i.value = v; i.placeholder = "Phone number";
+    add.before(i); add.hidden = wrap.querySelectorAll("input").length >= 3;
+  }
+  wrap.append(add);
+  (splitPhones(value).length ? splitPhones(value) : [""]).forEach(input);
+  wrap.read = () => [...wrap.querySelectorAll("input")].map(i => i.value.trim()).filter(Boolean).join(" / ");
+  return wrap;
+}
 
 function show() {
   const q = $("search").value.toLowerCase();
-  const found = students.filter(s => (s.studentname + " " + s.admissionnumber).toLowerCase().includes(q));
+  const found = students.filter(s => (s.studentname + " " + s.admissionnumber).toLowerCase().includes(q)
+    && (!$("section").value || personSection(s) === $("section").value));
   $("list").replaceChildren(...found.map(s => {
     const card = document.createElement("article"); card.className = "id";
     const h = document.createElement("h2"); h.textContent = s.studentname || "No name";
     const dl = document.createElement("dl");
     FIELDS.slice(1).forEach(([key, label]) => {
       const dt = document.createElement("dt"), dd = document.createElement("dd");
-      dt.textContent = label; dd.textContent = s[clean(key)] || "-"; dl.append(dt, dd);
+      dt.textContent = label; dd.textContent = (key === "gender" ? (s.gender || "").toUpperCase() : s[clean(key)]) || "-"; dl.append(dt, dd);
     });
+    if (personSection(s)) dl.insertAdjacentHTML("beforeend", "<dt>Section</dt><dd>" + personSection(s) + "</dd>");
     if (s.photo) card.append(photoEl(s.photo));
     card.append(h, dl);
     const qr = document.createElement("div"); qr.className = "qr";
-    const file = document.createElement("input"); file.type = "file"; file.accept = "image/*";
-    file.onchange = () => run(async () => publish(s, { photo: await shrink(file.files[0]) }));
-    const label = document.createElement("label"); label.textContent = "Add or change photo"; label.append(file);
-    const extra = document.createElement("div");
-    [["issued","Date issued","date"],["expiry","Expiry date","date"],["signature","Holder's signature","file"]].forEach(([key, text, type]) => {
-      const l = document.createElement("label"), i = document.createElement("input");
-      l.textContent = text; i.type = type;
-      if (type === "file") i.accept = "image/*"; else i.value = s[key] || "";
-      i.onchange = () => run(async () => publish(s, { [key]: type === "file" ? await fit(i.files[0]) : i.value }));
-      l.append(i); extra.append(l);
-    });
-    if (s.cardtype === "Staff") {
-      const l = document.createElement("label"), i = document.createElement("input");
-      l.textContent = "Job title (e.g. Mathematics Teacher)"; i.value = s.position || ""; i.maxLength = 40;
-      i.onchange = () => run(() => publish(s, { position: i.value.trim() }));
-      l.append(i); extra.prepend(l);
-      const l2 = document.createElement("label"), i2 = document.createElement("input");
-      l2.textContent = "Class teacher of (e.g. P4 Light)"; i2.value = s.classled || ""; i2.maxLength = 30;
-      i2.onchange = () => run(() => publish(s, { classled: i2.value.trim() }));
-      l2.append(i2); l.after(l2);
-    }
-    card.append(editForm(s), extra, label,
+    card.append(editForm(s),
       button(s.verifytoken ? "Show QR code" : "Create QR code", () => run(async () => {
         if (!s.verifytoken) await publish(s);
         const fresh = students.find(x => x.ref.id === s.ref.id);
@@ -130,9 +135,7 @@ function show() {
         if (off || confirm("Deactivate the ID of " + s.studentname + "?")) run(() => publish(s, { active: off }));
       }),
       qr);
-    label.after(...(s.photo ? [button("Remove photo", () => {
-      if (confirm("Remove this photo?")) run(() => publish(s, { photo: "" }));
-    })] : []), button("View ID card", () => run(async () => {
+    qr.before(button("View ID card", () => run(async () => {
       await publish(s);
       const fresh = students.find(x => x.ref.id === s.ref.id);
       location.href = "?v=" + fresh.verifytoken;
@@ -201,15 +204,34 @@ function editForm(s) {
   FIELDS.forEach(([key, text]) => {
     const l = document.createElement("label"); l.textContent = text;
     const i = document.createElement(key === "cardType" || key === "gender" ? "select" : "input");
-    if (i.tagName === "SELECT") (key === "gender" ? ["", "Male", "Female"] : ["Student", "Staff"]).forEach(v => i.add(new Option(v || "Gender", v)));
-    i.value = s[clean(key)] || (key === "cardType" ? "Student" : "");
+    if (i.tagName === "SELECT") (key === "gender" ? ["", "MALE", "FEMALE"] : ["Student", "Staff"]).forEach(v => i.add(new Option(v || "Gender", v)));
+    i.value = key === "gender" ? (s.gender || "").toUpperCase() : s[clean(key)] || (key === "cardType" ? "Student" : "");
+    if (key === "studentPhone") { const phones = phoneList(s.studentphone); inputs[key] = phones; box.append("Phone numbers", phones); return; }
     inputs[key] = i; l.append(i); box.append(l);
   });
+  const field = (text, type, value = "") => {
+    const l = document.createElement("label"), i = document.createElement("input");
+    l.textContent = text; i.type = type;
+    if (type === "file") i.accept = "image/*"; else i.value = value;
+    l.append(i); box.append(l); return i;
+  };
+  const position = field("Job title (staff only)", "text", s.position);
+  const classled = field("Class teacher of (staff only, e.g. P4 Light)", "text", s.classled);
+  position.maxLength = 40; classled.maxLength = 30;
+  const issued = field("Date issued", "date", s.issued), expiry = field("Expiry date", "date", s.expiry);
+  const photo = field("Add or change photo", "file"), signature = field("Holder's signature", "file");
+  if (s.photo) box.append(button("Remove photo", () => {
+    if (confirm("Remove this photo?")) run(() => publish(s, { photo: "" }));
+  }));
+  box.open = !!editing && s.verifytoken === editing;
   box.append(
     button("Generate new ID number", () => inputs.admissionNumber.value = nextCode(inputs.cardType.value)),
     button("Save changes", () => run(async () => {
       const values = {};
-      FIELDS.forEach(([k]) => values[k] = inputs[k].value.trim());
+      FIELDS.forEach(([k]) => values[k] = k === "studentPhone" ? inputs[k].read() : inputs[k].value.trim());
+      const changes = { position: position.value.trim(), classled: classled.value.trim(), issued: issued.value, expiry: expiry.value };
+      if (photo.files[0]) changes.photo = await shrink(photo.files[0]);
+      if (signature.files[0]) changes.signature = await fit(signature.files[0]);
       if (!values.studentName) return say("Enter the name.");
       values.admissionNumber ||= nextCode(values.cardType);
       if (students.some(o => o.ref.id !== s.ref.id && o.admissionnumber === values.admissionNumber)) return say("That ID number is already used.");
@@ -218,7 +240,7 @@ function editForm(s) {
       const data = Object.fromEntries(Object.entries(s.raw).filter(([k]) => !names.includes(clean(k))));
       await s.ref.set({ ...data, ...values });
       await load();
-      await publish(students.find(x => x.ref.id === s.ref.id));
+      await publish(students.find(x => x.ref.id === s.ref.id), changes);
       say("Saved.");
     })));
   return box;
@@ -297,7 +319,7 @@ async function drawCard(side, p, school, qr) {
   circle(95, 80, 62, "#fff");
   x.save(); x.beginPath(); x.arc(95, 80, 58, 0, 7); x.clip(); fit(logo, 41, 26, 108, 108); x.restore();
   text("BRILLIANT SCHOOL", 180, 82, 60, "#fff", 800, 900);
-  text("Knowledge is Power", 182, 124, 28, GOLD, 800, 700);
+  text("Knowledge is Power, Character is the Key", 182, 124, 28, GOLD, 800, 700);
 
   // footer
   x.fillStyle = NAVY; x.fillRect(0, 582, 1011, 56);
@@ -315,14 +337,20 @@ async function drawCard(side, p, school, qr) {
     x.font = "800 26px " + FONT;
     x.fillStyle = GOLD; x.fillRect(335, 248, Math.min(x.measureText(role).width + 36, 645), 44);
     text(role, 353, 279, 26, NAVY, 610);
-    [[staff ? "STAFF NUMBER" : "ID NUMBER", p.number], [staff ? "DEPARTMENT" : "CLASS", p.group], ["GENDER", p.gender], staff ? ["PHONE", p.phone] : ["DATE OF BIRTH", p.birth]].forEach(([label, value], i) => {
+    [[staff ? "STAFF NUMBER" : "ID NUMBER", p.number], [staff ? "DEPARTMENT" : "CLASS", p.group], ["GENDER", (p.gender || "").toUpperCase()], staff ? ["PHONE", p.phone] : ["DATE OF BIRTH", p.birth]].forEach(([label, value], i) => {
       const left = i % 2 ? 660 : 335, top = i < 2 ? 340 : 425;
       text(label, left, top, 19, BLUE, 300, 700);
-      text(value || "-", left, top + 36, 31, NAVY, 300, 800);
+      const phones = label === "PHONE" ? splitPhones(value) : [];
+      if (phones.length > 1) phones.slice(0, 3).forEach((n, j) => text(n, left, top + 26 + j * 22, 23, NAVY, 300, 800));
+      else text(value || "-", left, top + 36, 31, NAVY, 300, 800);
     });
     if (staff && p.classled) {
       text("CLASS TEACHER OF", 660, 510, 19, BLUE, 300, 700);
       text(p.classled, 660, 546, 31, NAVY, 300, 800);
+    }
+    if (!staff && sectionOf(p.group)) {
+      text("SECTION", 660, 510, 19, BLUE, 300, 700);
+      text(sectionOf(p.group), 660, 546, 31, NAVY, 300, 800);
     }
     fit(holder, 335, 478, 270, 66);
     x.fillStyle = NAVY; x.fillRect(335, 545, 270, 2);
@@ -386,6 +414,15 @@ async function verify(token) {
       doc.save(file + ".pdf");
     });
     $("verify").replaceChildren(status, front, back, image, pdf); say("");
+    // Only a logged-in admin sees the edit button
+    const stop = auth.onAuthStateChanged(async user => {
+      if (!user) return;
+      stop();
+      try {
+        if ((await db.collection("admins").doc(user.uid).get()).exists)
+          $("verify").append(button("✏️ Edit this information", () => location.href = "?edit=" + token));
+      } catch (e) {}
+    });
   } catch (e) { say("Couldn't check this ID. Check your internet and reload."); }
 }
 
@@ -398,6 +435,7 @@ else auth.onAuthStateChanged(async user => {
     const admin = await db.collection("admins").doc(user.uid).get();
     if (!admin.exists) { await auth.signOut(); return say("This account is not an admin."); }
     await load(); $("dash").hidden = false; say("");
+    document.querySelector("#list details[open]")?.scrollIntoView();
   } catch (e) { $("login").hidden = false; say("Couldn't load students: " + e.message); }
 });
 
@@ -408,6 +446,9 @@ $("loginBtn").onclick = async () => {
 };
 $("logoutBtn").onclick = async () => { await auth.signOut(); students = []; $("list").replaceChildren(); $("password").value = ""; say(""); };
 $("search").oninput = show;
+$("section").onchange = show;
+let addPhones = phoneList("");
+$("studentPhone").append(addPhones);
 $("schoolBtn").onclick = () => run(async () => {
   const data = {};
   for (const k of ["logo", "stamp", "headSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
@@ -419,7 +460,7 @@ $("schoolBtn").onclick = () => run(async () => {
 });
 $("addBtn").onclick = async () => {
   const data = {};
-  FIELDS.forEach(([k]) => data[k] = $(k).value.trim());
+  FIELDS.forEach(([k]) => data[k] = k === "studentPhone" ? addPhones.read() : $(k).value.trim());
   if (!data.studentName) return say("Enter the name.");
   $("addBtn").disabled = true;
   try {
@@ -430,7 +471,8 @@ $("addBtn").onclick = async () => {
     data.photo = await shrink($("photo").files[0]);
     await db.collection("STUDENTS").add(data);
     $("photo").value = "";
-    FIELDS.forEach(([k]) => { if (k !== "cardType") $(k).value = ""; });
+    FIELDS.forEach(([k]) => { if (k !== "cardType" && k !== "studentPhone") $(k).value = ""; });
+    addPhones = phoneList(""); $("studentPhone").replaceChildren(addPhones);
     await load(); say("Added. ID number: " + data.admissionNumber);
   } catch (e) { say("Couldn't add record: " + e.message); }
   $("addBtn").disabled = false;
