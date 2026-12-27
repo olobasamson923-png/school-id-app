@@ -69,6 +69,11 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <label>Headteacher's signature <input id="headSign" type="file" accept="image/*"></label>
     <button id="schoolBtn">Save school images</button>
   </details>
+  <details>
+    <summary>Certificates</summary>
+    <label>Academic year <input id="certYear" type="number"></label>
+    <button id="certAllBtn">Download certificates for all students shown</button>
+  </details>
   <input id="search" placeholder="Search by name or admission number">
   <select id="section"><option value="">All sections</option><option value="NURSERY SECTION">NURSERY SECTION</option><option value="LOWER PRIMARY">LOWER PRIMARY (P1 to P3)</option><option value="UPPER PRIMARY">UPPER PRIMARY (P4 to P7)</option></select>
   <div id="list"></div>
@@ -185,7 +190,9 @@ function show() {
       const fresh = students.find(x => x.ref.id === s.ref.id);
       location.href = "?v=" + fresh.verifytoken;
     })));
-    qr.id = "qr-" + s.ref.id; return card;
+    qr.id = "qr-" + s.ref.id;
+    if (s.cardtype !== "Staff") card.append(certBox(s));
+    return card;
   }));
   if (!found.length) $("list").textContent = students.length ? "No match found." : "No records yet. Add one above.";
 }
@@ -505,6 +512,103 @@ async function verify(token) {
     });
   } catch (e) { say("Couldn't check this ID. Check your internet and reload."); }
 }
+
+// ===== CERTIFICATES (A4 landscape) =====
+const LEVELS = [["Baby Class","#d6336c","BC"],["Middle Class","#e8590c","MC"],["Top Class","#7048e8","TC"],["Primary One","#1971c2","P1"],["Primary Two","#0c8599","P2"],["Primary Three","#2b8a3e","P3"],["Primary Four","#5c940d","P4"],["Primary Five","#a61e4d","P5"],["Primary Six","#364fc7","P6"],["Primary Seven","#8b1a1a","P7"]];
+function levelOf(group = "") {
+  const n = [/baby/i, /middle/i, /top/i].findIndex(r => r.test(group));
+  if (n > -1) return n;
+  const m = group.match(/\b(?:p|primary)\s*\.?\s*([1-7])(?!\d)/i);
+  return m ? 2 + Number(m[1]) : -1;
+}
+async function drawCert(s, level, year) {
+  const found = await schoolDoc(s.school).get(), school = found.exists ? found.data() : {};
+  const [logo, stamp, head] = await Promise.all([school.logo, school.stamp, school.headSign].map(loadImg));
+  if (document.fonts) await Promise.all([600, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
+  const [label, color, short] = LEVELS[level], title = schoolName(s.school).toUpperCase();
+  const c = document.createElement("canvas"); c.width = 2339; c.height = 1654;
+  const x = c.getContext("2d"), mid = 1169;
+  const text = (t, left, top, size, fill = NAVY, weight = 600, max = 1800, font = FONT, style = "") => {
+    x.fillStyle = fill; x.textAlign = "center";
+    do { x.font = style + " " + weight + " " + size + "px " + font; } while (x.measureText(t).width > max && --size > 20);
+    x.fillText(t, left, top);
+  };
+  const disc = (a, b, r, fill) => { x.fillStyle = fill; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
+  const poly = (fill, ...p) => { x.fillStyle = fill; x.beginPath(); p.forEach(([a, b]) => x.lineTo(a, b)); x.fill(); };
+  const image = (img, a, b, w, h) => {
+    if (!img) return;
+    const r = Math.min(w / img.width, h / img.height);
+    x.save(); x.globalCompositeOperation = "multiply";
+    x.drawImage(img, a - img.width * r / 2, b - img.height * r / 2, img.width * r, img.height * r); x.restore();
+  };
+  const gold = x.createLinearGradient(0, 0, 2339, 1654);
+  ["#b8860b", "#ffe58a", "#d4a017", "#fff0a8", "#b8860b"].forEach((g, i) => gold.addColorStop(i / 4, g));
+  x.fillStyle = "#fffdf6"; x.fillRect(0, 0, 2339, 1654);
+  // sun rays behind the text
+  for (let i = 0; i < 48; i += 2) poly(color + "0b", [mid, 827], [mid + 1700 * Math.cos(i * Math.PI / 24), 827 + 1700 * Math.sin(i * Math.PI / 24)], [mid + 1700 * Math.cos((i + 1) * Math.PI / 24), 827 + 1700 * Math.sin((i + 1) * Math.PI / 24)]);
+  x.save(); x.globalAlpha = .07; image(logo, mid, 880, 750, 750); x.restore();
+  x.lineWidth = 46; x.strokeStyle = color; x.strokeRect(23, 23, 2293, 1608);
+  x.lineWidth = 16; x.strokeStyle = gold; x.strokeRect(68, 68, 2203, 1518);
+  x.lineWidth = 3; x.strokeRect(96, 96, 2147, 1462);
+  [[0, 0, 1, 1], [2339, 0, -1, 1], [0, 1654, 1, -1], [2339, 1654, -1, -1]].forEach(([a, b, dx, dy]) => {
+    poly(color, [a, b], [a + 390 * dx, b], [a, b + 390 * dy]);
+    poly(gold, [a + 420 * dx, b], [a + 465 * dx, b], [a, b + 465 * dy], [a, b + 420 * dy]);
+  });
+  disc(mid, 245, 128, gold); disc(mid, 245, 115, "#fff"); image(logo, mid, 245, 200, 200);
+  text(title, mid, 470, 92, NAVY, 900, 1700);
+  text(school.name ? school.motto || "" : MOTTO, mid, 530, 38, color, 600, 1500, "Georgia, serif", "italic");
+  text("CERTIFICATE OF COMPLETION", mid, 660, 90, color, 900, 1800);
+  text("This certificate is proudly awarded to", mid, 750, 42);
+  text(partsOf(s).filter(Boolean).join(" "), mid, 900, 120, NAVY, 700, 1750, "Georgia, serif", "italic");
+  x.fillStyle = gold; x.fillRect(470, 935, 1400, 8);
+  text("for successfully completing", mid, 1020, 42);
+  text(label.toUpperCase(), mid, 1115, 82, color, 900);
+  text("in the Academic Year " + year + ". Congratulations and keep shining!", mid, 1190, 40);
+  // rosette
+  poly(color, [1100, 1370], [1040, 1540], [1105, 1510], [1150, 1555], [1180, 1380]);
+  poly(color, [1238, 1370], [1298, 1540], [1233, 1510], [1188, 1555], [1158, 1380]);
+  for (let i = 0; i < 30; i++) disc(mid + 112 * Math.cos(i * Math.PI / 15), 1355 + 112 * Math.sin(i * Math.PI / 15), 18, gold);
+  disc(mid, 1355, 115, gold); disc(mid, 1355, 92, color);
+  text(short, mid, 1360, 70, "#fff", 900); text(String(year), mid, 1405, 30, "#fff", 800);
+  x.fillStyle = NAVY; x.fillRect(360, 1400, 500, 4); x.fillRect(1480, 1400, 500, 4);
+  image(head, 1730, 1335, 340, 130); image(stamp, 1545, 1320, 220, 160);
+  text("Class Teacher", 610, 1450, 34, NAVY, 800);
+  text("Headteacher", 1730, 1450, 34, NAVY, 800);
+  text("Certificate No: " + (s.admissionnumber || "-") + "/" + short + "/" + year, mid, 1600 - 30, 22);
+  return c;
+}
+async function saveCerts(list, year, file) {
+  if (!window.jspdf) return say("Couldn't load the PDF tool. Reload and try again.");
+  if (!year) return say("Enter the academic year.");
+  if (!list.length) return say("No students with a nursery or primary class are shown.");
+  const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  for (let i = 0; i < list.length; i++) {
+    busy("Making certificate " + (i + 1) + " of " + list.length + "...");
+    const c = await drawCert(list[i][0], list[i][1], year);
+    if (i) doc.addPage("a4", "landscape");
+    doc.addImage(c.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, 297, 210);
+  }
+  doc.save(file + ".pdf");
+}
+function certBox(s) {
+  const box = document.createElement("details"), head = document.createElement("summary"), pick = document.createElement("select");
+  head.textContent = "🎓 Certificate";
+  pick.add(new Option("Choose level completed", -1));
+  LEVELS.forEach(([name], i) => pick.add(new Option(name, i)));
+  pick.value = levelOf(s["class"]);
+  box.append(head, pick, button("Download A4 certificate", () => run(async () => {
+    if (pick.value < 0) return say("Choose the level completed.");
+    await saveCerts([[s, +pick.value]], $("certYear").value.trim(), (s.admissionnumber || "student").replace(/[^a-z0-9]+/gi, "-") + "-certificate");
+  })));
+  return box;
+}
+$("certYear").value = new Date().getFullYear();
+$("certAllBtn").onclick = () => run(() => {
+  const q = $("search").value.toLowerCase();
+  const list = students.filter(s => s.cardtype !== "Staff" && s.active !== "false" && (s.studentname + " " + s.admissionnumber).toLowerCase().includes(q)
+    && (!$("section").value || personSection(s) === $("section").value) && levelOf(s["class"]) > -1).map(s => [s, levelOf(s["class"])]);
+  return saveCerts(list, $("certYear").value.trim(), "certificates-" + $("certYear").value.trim());
+});
 
 const scanned = new URLSearchParams(location.search).get("v");
 if (scanned) verify(scanned);
