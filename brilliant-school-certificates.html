@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Brilliant School certificates</title>
-<style>body{margin:0;padding:14px;font:16px system-ui,sans-serif;background:#0d1e3b;color:#fff;max-width:900px;margin:auto}label{display:block;margin:12px 0 4px}input,textarea,select,button{box-sizing:border-box;width:100%;padding:10px;font:inherit;border-radius:6px;border:1px solid #b8933f;background:#fdf9ee;color:#0d1e3b}button{margin-top:10px;background:#b8933f;font-weight:700}canvas{width:100%;margin-top:12px}#msg{margin:10px 0}.r{display:flex;gap:8px}</style></head><body>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Montserrat:wght@400;700&display=swap" rel="stylesheet" onload="Promise.all(['600 20px Cinzel','20px Cormorant Garamond','bold 20px Cormorant Garamond','italic 20px Cormorant Garamond','20px Montserrat','bold 20px Montserrat'].map(f=>document.fonts.load(f.replace('Cormorant Garamond','&quot;Cormorant Garamond&quot;')))).then(()=>window.redraw&&redraw())"><style>body{margin:0;padding:14px;font:16px system-ui,sans-serif;background:#0d1e3b;color:#fff;max-width:900px;margin:auto}label{display:block;margin:12px 0 4px}input,textarea,select,button{box-sizing:border-box;width:100%;padding:10px;font:inherit;border-radius:6px;border:1px solid #b8933f;background:#fdf9ee;color:#0d1e3b}button{margin-top:10px;background:#b8933f;font-weight:700}canvas{width:100%;margin-top:12px}#msg{margin:10px 0}.r{display:flex;gap:8px}</style></head><body>
 <h2>Certificate maker</h2>
 <label>Students, one per line: Name, Class, Stream</label><textarea id="list" rows="6" placeholder="Full name, P6, Light"></textarea>
 <label>Or choose an Excel/CSV file (columns: Name, Class, Stream)</label><input type="file" id="file" accept=".xlsx,.xls,.csv">
@@ -9,10 +9,10 @@
 <label>Wording for P6</label><input id="p6" value="Primary education cycle">
 <label>Wording for other classes ({class} = class name)</label><input id="other" value="{class} level">
 <label>Signatory name</label><input id="sign" value="DR. EMMANUEL BYIRINGIRO, PHD SCHOOL DIRECTOR">
-<label>Signatory title</label><input id="role" value="SCHOOL HEAD TEACHER">
+
 <h3>Verification</h3><label>Web address where you will put verify.html</label><input id="url" type="url" placeholder="https://your-school-site/verify.html"><label>First certificate number in this batch</label><input id="start" type="number" min="1" value="1"><label>Your previous verify.html (keeps older certificates valid)</label><input type="file" id="old" accept=".html"><button id="ver">Download verify.html</button><h3>Preview</h3><label>Class and stream</label><select id="group"></select><label>Student</label><select id="who"></select>
 <canvas id="c" width="2000" height="1414"></canvas>
-<button id="one">Download this certificate (PDF)</button><button id="grp">Download this class and stream (ZIP)</button><button id="all">Download everything (ZIP)</button><div id="msg"></div>
+<button id="view">View certificate before downloading</button><div id="full" style="display:none;position:fixed;inset:0;background:#000e;padding:14px;overflow:auto"><img id="big" alt="Certificate preview" style="width:100%"><button id="one">Download this certificate (PDF)</button><button id="png">Download this certificate (PNG image)</button><button id="close">Close</button></div><button id="grp">Download this class and stream (ZIP)</button><button id="all">Download all, sorted by class and stream (ZIP)</button><button id="flat">Download all PDFs in one folder (ZIP)</button><div id="msg"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
@@ -40,27 +40,48 @@ function text(t,px,y,size,o={}){const f=o.f||'Georgia,serif';let z=size;do{x.fon
 function line(a,y,b){x.strokeStyle=GOLD;x.lineWidth=3;x.beginPath();x.moveTo(a,y);x.lineTo(b,y);x.stroke()}
 function star(cx,cy,r){x.fillStyle=GOLD;x.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?r*.45:r;x.lineTo(cx+q*Math.cos(a),cy+q*Math.sin(a))}x.fill()}
 function draw(s){
- x.fillStyle=NAVY;x.fillRect(0,0,2000,1414);x.fillStyle='#fdf9ee';x.fillRect(55,55,1890,1304);
- x.strokeStyle=GOLD;x.lineWidth=6;x.strokeRect(70,70,1860,1274);x.lineWidth=2;x.strokeRect(100,100,1800,1214);
- if(logo.complete&&logo.width){x.globalAlpha=.08;x.drawImage(logo,600,330,800,810);x.globalAlpha=1;x.drawImage(logo,170,150,200,205)}
- text('BRILLIANT SCHOOL',1000,270,110,{s:'bold',w:1150});line(780,315,1220);star(1000,315,18);
- x.fillStyle=NAVY;x.beginPath();[[400,360],[1600,360],[1555,412],[1600,465],[400,465],[445,412]].forEach(p=>x.lineTo(...p));x.fill();
- text('C E R T I F I C A T E   O F   C O M P L E T I O N',1000,427,42,{c:'#fff',s:'bold',w:1050});
- const p=photos[norm(s.name)];x.save();x.beginPath();x.arc(1735,250,95,0,7);x.fillStyle='#d5d8de';x.fill();x.clip();
- if(p){const m=Math.min(p.width,p.height);x.drawImage(p,(p.width-m)/2,(p.height-m)/2,m,m,1640,155,190,190)}else text('PHOTO',1735,262,30,{c:'#667'});
- x.restore();x.strokeStyle=GOLD;x.lineWidth=6;x.beginPath();x.arc(1735,250,98,0,7);x.stroke();
- [[220,560,24],[190,635,30],[285,645,20],[1780,560,24],[1810,635,30],[1715,645,20]].forEach(a=>star(...a));
- text('We hereby certify that',1000,555,40);text(s.name,1000,665,72,{s:'italic'});line(450,700,1550);star(1000,700,20);
- text('has successfully completed the',1000,775,40);
- const w=(s.cls==='P6'?$('p6').value:$('other').value).replace('{class}',s.cls);
- text(w,1000,840,52,{s:'bold'});text(`in the academic year ${$('year').value}.`,1000,900,38);
- const d=$('date').value,h=code([s.no,s.name,s.cls,d].join('|'));
- line(300,1060,800);text(d,550,1045,38,{s:'bold'});text('Date of issue',550,1105,34,{s:'italic'});
- line(1200,1060,1800);text($('sign').value,1500,1100,26,{s:'bold',w:600});text($('role').value,1500,1140,28,{w:600});
- const u=$('url').value.trim();const q=qrcode(0,'M');q.addData(u?u+'#'+pack(s):unescape(encodeURIComponent(`Brilliant School\n${s.name}\n${w} ${$('year').value}\nIssued ${d}\n${s.no}\n${h}`)));q.make();
- const n=q.getModuleCount(),m=Math.floor(210/n),o=1000-n*m/2;x.fillStyle='#fff';x.fillRect(o-10,1060,n*m+20,n*m+20);x.fillStyle='#000';
- for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(q.isDark(i,j))x.fillRect(o+j*m,1070+i*m,m,m);
- text(u?'Scan to verify':'Scan for details',1000,1285,24);text('Certificate No. '+s.no,140,1270,28,{a:'left'});text('Code '+h,1860,1270,28,{a:'right'})}
+ const H='Cinzel,Georgia,serif',B='"Cormorant Garamond",Georgia,serif',S='Montserrat,Arial,sans-serif';
+ const poly=(p,col)=>{x.fillStyle=col;x.beginPath();p.forEach(a=>x.lineTo(...a));x.fill()};
+ const dia=(a,b,r)=>poly([[a,b-r],[a+r,b],[a,b+r],[a-r,b]],GOLD);
+ x.fillStyle=NAVY;x.fillRect(0,0,2000,1414);x.fillStyle='#fdf9ee';x.fillRect(58,58,1888,1300);
+ x.strokeStyle=GOLD;x.lineWidth=4;x.strokeRect(64,64,1876,1288);x.lineWidth=2;x.strokeRect(95,95,1815,1225);
+ [[95,95,0],[1910,95,1],[1910,1320,2],[95,1320,3]].forEach(([a,b,k])=>{x.lineWidth=2;[45,60,75].forEach(r=>{x.beginPath();x.arc(a,b,r,k*Math.PI/2,(k+1)*Math.PI/2);x.stroke()});dia(a+(k==1||k==2?-15:15),b+(k>1?-15:15),9)});
+ if(logo.complete&&logo.width){x.globalAlpha=.09;x.drawImage(logo,500,300,1000,1010);x.globalAlpha=1;x.drawImage(logo,213,165,165,167)}
+ text('BRILLIANT SCHOOL',1033,277,82,{f:H,s:'600',w:880});line(900,322,1015);line(1055,322,1170);dia(1035,322,11);
+ poly([[405,353],[465,366],[465,450],[405,466],[440,410]],NAVY);poly([[1598,353],[1538,366],[1538,450],[1598,466],[1563,410]],NAVY);
+ x.fillStyle=NAVY;x.fillRect(465,366,1073,84);x.strokeStyle=GOLD;x.strokeRect(465,366,1073,84);
+ x.letterSpacing='7px';text('CERTIFICATE OF COMPLETION',1000,423,40,{f:S,s:'bold',c:'#fff',w:1000});x.letterSpacing='0px';
+ const p=photos[norm(s.name)];x.save();x.beginPath();x.arc(1615,239,86,0,7);x.fillStyle='#d5d8de';x.fill();x.clip();
+ if(p){const m=Math.min(p.width,p.height);x.drawImage(p,(p.width-m)/2,(p.height-m)/2,m,m,1529,153,172,172)}else{x.fillStyle='#9aa1ad';x.beginPath();x.arc(1615,218,30,0,7);x.arc(1615,325,66,Math.PI,0);x.fill()}
+ x.restore();x.strokeStyle=GOLD;x.lineWidth=6;x.beginPath();x.arc(1615,239,92,0,7);x.stroke();[[1615,147],[1707,239],[1615,331],[1523,239]].forEach(a=>dia(...a,9));
+ if(!p)text('PHOTO',1615,370,18,{f:S,c:'#777'});
+ [[231,526,20],[200,611,24],[291,622,17],[1737,1037,15],[1774,1011,18]].forEach(a=>star(...a));
+ line(675,525,810);line(1190,525,1325);text('We hereby certify that',1000,537,38,{f:B});
+ text(s.name,1000,654,60,{f:B,s:'italic',w:1300});line(550,680,970);line(1030,680,1455);star(1000,680,18);
+ const w=wording(s);
+ text('has successfully completed the',1000,757,34,{f:B});text(w,1000,818,44,{f:B,s:'bold'});text(`in the academic year ${$('year').value}.`,1000,871,34,{f:B});
+ /* open book and tree */
+ poly([[140,1160],[285,1125],[430,1160],[285,1235]],'#7a4a22');poly([[155,1155],[285,1125],[285,1205]],'#8cab4a');poly([[285,1125],[415,1158],[285,1205]],'#a7bf63');
+ x.fillStyle='#7a4a22';x.fillRect(286,1065,12,80);x.fillStyle='#55802f';[[292,1040,42],[260,1065,30],[325,1065,30]].forEach(([a,b,r])=>{x.beginPath();x.arc(a,b,r,0,7);x.fill()});
+ /* stacked books, scroll and ribbon */
+ const bk=(a,b,w,col)=>{poly([[a,b+22],[a+75,b],[a+w,b+10],[a+w-60,b+36]],col);poly([[a,b+22],[a+w-60,b+36],[a+w-60,b+70],[a,b+56]],col);
+  poly([[a+w-60,b+36],[a+w,b+10],[a+w-8,b+43],[a+w-60,b+70]],'#f1e4c4');x.strokeStyle='#e0b85a';x.lineWidth=3;
+  [[30,30],[42,31],[w-100,39]].forEach(([d,t])=>{x.beginPath();x.moveTo(a+d,b+t-4);x.lineTo(a+d,b+t+22);x.stroke()});
+  x.strokeStyle='#cbb98e';x.lineWidth=1;[0,8,16].forEach(k=>{x.beginPath();x.moveTo(a+w-57,b+44+k);x.lineTo(a+w-8,b+19+k);x.stroke()})};
+ bk(1580,1160,230,'#a9741c');bk(1598,1112,212,'#c9952f');bk(1590,1064,205,NAVY);star(1692,1085,9);
+ x.save();x.translate(1640,1220);x.rotate(.3);x.fillStyle='#f3e6c3';x.fillRect(-100,-25,200,50);x.strokeStyle=GOLD;x.lineWidth=2;x.strokeRect(-100,-25,200,50);
+ x.fillStyle='#d9c490';x.beginPath();x.ellipse(100,0,12,25,0,0,7);x.fill();x.stroke();x.fillStyle=NAVY;x.fillRect(-48,-28,22,56);
+ poly([[-37,0],[-78,-32],[-70,8]],NAVY);poly([[-37,0],[4,-32],[-4,8]],NAVY);poly([[-37,0],[-66,58],[-48,48],[-40,62]],NAVY);poly([[-37,0],[-8,56],[-24,48],[-30,60]],NAVY);
+ x.beginPath();x.arc(-37,0,11,0,7);x.fill();x.restore();
+ const d=$('date').value,h=code([s.no,s.name,s.cls,d].join('|')),u=$('url').value.trim();
+ const q=qrcode(0,'M');q.addData(u?u+'#'+pack(s):unescape(encodeURIComponent(`Brilliant School\n${s.name}\n${w} ${$('year').value}\nIssued ${d}\n${s.no}\n${h}`)));q.make();
+ const n=q.getModuleCount(),m=Math.max(3,Math.floor(170/n)),z=n*m,l=1000-z/2,t=1288-z;x.fillStyle='#fff';x.fillRect(l-10,t-10,z+20,z+20);x.fillStyle='#000';
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(q.isDark(i,j))x.fillRect(l+j*m,t+i*m,m,m);
+ const L=(v,y,z,o={})=>text(v,466,y,z,{f:S,a:'left',w:300,...o});
+ text(u?'SCAN TO VERIFY':'SCAN FOR DETAILS',1000,1315,17,{f:S,c:'#666'});
+ L('CERTIFICATE No.',1147,18,{c:'#666'});L(s.no,1172,22,{s:'bold'});L('INTEGRITY CODE',1210,18,{c:'#666'});L(h,1235,22,{s:'bold'});
+ text(d,1000,925,26,{f:S,s:'bold'});line(775,937,1225);text('DATE',1000,975,24,{f:S,s:'bold'});text('Date of issue',1000,1007,28,{f:B,s:'italic'});
+ line(775,1062,1225);text($('sign').value,1000,1092,17,{f:S,s:'bold',w:700})}
 const wording=s=>(s.cls==='P6'?$('p6').value:$('other').value).replace('{class}',s.cls);
 function pack(s){return btoa(unescape(encodeURIComponent(JSON.stringify([s.no,s.name,wording(s),$('year').value,$('date').value])))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')}
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('')}
@@ -77,17 +98,17 @@ onhashchange=check;check();<\/script>`;
  save(new Blob([page],{type:'text/html'}),'verify.html');$('msg').textContent=list.length+' certificates registered in verify.html'}
 function pdf(s){draw(s);const d=new jspdf.jsPDF({orientation:'landscape',format:'a4'});d.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,297,210);return d}
 function save(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
-async function zip(list,n){if(!list.length)return $('msg').textContent='Add students first.';
- const z=new JSZip(),used={};for(const [i,s] of list.entries()){let p=safe(s.cls||'No class')+'/'+(s.stream?safe(s.stream)+'/':'')+safe(s.name);used[p]=(used[p]||0)+1;if(used[p]>1)p+=' '+used[p];
+async function zip(list,n,flat){if(!list.length)return $('msg').textContent='Add students first.';
+ const z=new JSZip(),used={};for(const [i,s] of list.entries()){let p=flat?'Certificates/'+safe(s.name):safe(s.cls||'No class')+'/'+(s.stream?safe(s.stream)+'/':'')+safe(s.name);used[p]=(used[p]||0)+1;if(used[p]>1)p+=' '+used[p];
   z.file(p+'.pdf',pdf(s).output('arraybuffer'));$('msg').textContent=`Making ${i+1} of ${list.length}`;await new Promise(r=>setTimeout(r))}
  save(await z.generateAsync({type:'blob'}),n);$('msg').textContent='ZIP downloaded.';draw(cur())}
 $('list').oninput=()=>load($('list').value.split('\n').filter(l=>l.trim()).map(l=>l.split(/[,;\t]/)));
 $('file').onchange=async e=>{const f=e.target.files[0],w=/csv$/i.test(f.name)?XLSX.read(await f.text(),{type:'string'}):XLSX.read(await f.arrayBuffer());load(XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{header:1,defval:''}))};
 $('photos').onchange=async e=>{for(const f of e.target.files){const i=new Image();i.src=URL.createObjectURL(f);await i.decode();photos[norm(f.name.replace(/\.\w+$/,''))]=i}draw(cur())};
 $('group').onchange=fill;$('ver').onclick=makeVerify;$('url').oninput=()=>draw(cur());$('start').oninput=()=>$('list').value?load($('list').value.split('\n').filter(l=>l.trim()).map(l=>l.split(/[,;\t]/))):students.forEach((t,i)=>{t.no=t.no.slice(0,8)+String(i+(+$('start').value||1)).padStart(3,'0');draw(cur())});$('who').onchange=()=>draw(cur());
-['date','year','p6','other','sign','role'].forEach(i=>$(i).oninput=()=>draw(cur()));
-$('one').onclick=()=>{const s=cur();pdf(s).save(safe(s.name)+'.pdf')};
+['date','year','p6','other','sign'].forEach(i=>$(i).oninput=()=>draw(cur()));
+$('flat').onclick=()=>zip(students,'Brilliant School PDFs.zip',true);$('png').onclick=()=>{const s=cur();draw(s);c.toBlob(b=>save(b,safe(s.name)+'.png'))};$('view').onclick=()=>{draw(cur());$('big').src=c.toDataURL('image/png');$('full').style.display='block'};$('close').onclick=()=>$('full').style.display='none';$('one').onclick=()=>{const s=cur();pdf(s).save(safe(s.name)+'.pdf')};
 $('grp').onclick=()=>zip(inGroup(),safe($('group').value||'certificates')+'.zip');
 $('all').onclick=()=>zip(students,'Brilliant School certificates.zip');
-draw(cur());
+window.redraw=()=>draw(cur());draw(cur());document.fonts.ready.then(redraw);
 </script></body></html>
