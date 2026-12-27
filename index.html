@@ -21,7 +21,15 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0}dd{margin:0
 [hidden]{display:none!important}
 img.photo{width:110px;height:130px;object-fit:cover;border-radius:6px;display:block;margin-bottom:8px}
 .qr img.code{width:200px;display:block;margin:auto}
-.big{font-size:1.4rem;font-weight:700}
+.big{font-size:1.4rem;font-weight:700;text-align:center}
+.full{text-align:center}.full dl{text-align:left;margin:10px 0}
+.full .logo{height:70px;max-width:100%;display:block;margin:auto}
+.full img.photo{width:140px;height:140px;border-radius:50%;border:4px solid var(--gold);margin:10px auto}
+.signs{display:flex;justify-content:space-between;align-items:flex-end;gap:6px;margin:12px 0;font-size:.75rem}
+.signs div{flex:1;min-width:0}.signs img{width:100%;height:60px;object-fit:contain;mix-blend-mode:multiply}
+.signs span{display:block;border-top:1px solid var(--ink)}
+.full .qr img.code{width:130px}
+@media print{header,#msg,.noprint{display:none!important}.full{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -46,6 +54,13 @@ img.photo{width:110px;height:130px;object-fit:cover;border-radius:6px;display:bl
     <input id="studentPhone" type="tel" placeholder="Phone">
     <label>Photo <input id="photo" type="file" accept="image/*"></label>
     <button id="addBtn">Add</button>
+  </details>
+  <details>
+    <summary>School logo, stamp and signature</summary>
+    <label>School logo <input id="logo" type="file" accept="image/*"></label>
+    <label>School stamp <input id="stamp" type="file" accept="image/*"></label>
+    <label>Headteacher's signature <input id="headSign" type="file" accept="image/*"></label>
+    <button id="schoolBtn">Save school images</button>
   </details>
   <input id="search" placeholder="Search by name or admission number">
   <div id="list"></div>
@@ -91,7 +106,15 @@ function show() {
     const file = document.createElement("input"); file.type = "file"; file.accept = "image/*";
     file.onchange = () => run(async () => publish(s, { photo: await shrink(file.files[0]) }));
     const label = document.createElement("label"); label.textContent = "Add or change photo"; label.append(file);
-    card.append(label,
+    const extra = document.createElement("div");
+    [["issued","Date issued","date"],["expiry","Expiry date","date"],["signature","Holder's signature","file"]].forEach(([key, text, type]) => {
+      const l = document.createElement("label"), i = document.createElement("input");
+      l.textContent = text; i.type = type;
+      if (type === "file") i.accept = "image/*"; else i.value = s[key] || "";
+      i.onchange = () => run(async () => publish(s, { [key]: type === "file" ? await fit(i.files[0]) : i.value }));
+      l.append(i); extra.append(l);
+    });
+    card.append(extra, label,
       button(s.verifytoken ? "Show QR code" : "Create QR code", () => run(async () => {
         if (!s.verifytoken) await publish(s);
         const fresh = students.find(x => x.ref.id === s.ref.id);
@@ -102,7 +125,7 @@ function show() {
     label.after(...(s.photo ? [button("Remove photo", () => {
       if (confirm("Remove this photo?")) run(() => publish(s, { photo: "" }));
     })] : []), button("View ID card", () => run(async () => {
-      if (!s.verifytoken) await publish(s);
+      await publish(s);
       const fresh = students.find(x => x.ref.id === s.ref.id);
       location.href = "?v=" + fresh.verifytoken;
     })));
@@ -141,15 +164,28 @@ async function shrink(file) {
   c.getContext("2d").drawImage(img, (c.width - img.width * r) / 2, (c.height - img.height * r) / 2, img.width * r, img.height * r);
   return c.toDataURL("image/jpeg", 0.75);
 }
+// Keeps the whole image (for logo, stamp and signatures)
+async function fit(file) {
+  if (!file) return "";
+  const img = await createImageBitmap(file);
+  const r = Math.min(1, 360 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = img.width * r; c.height = img.height * r;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.8);
+}
 // Saves the private record and the small public one that the QR code shows
 async function publish(s, changes = {}) {
   const token = s.verifytoken || db.collection("verify").doc().id;
   const photo = changes.photo ?? s.photo ?? "";
   const active = changes.active ?? s.active !== "false";
   const batch = db.batch();
-  batch.update(s.ref, { verifyToken: token, photo, active });
+  const extra = {};
+  ["issued", "expiry", "signature"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
+  batch.update(s.ref, { verifyToken: token, photo, active, ...extra });
   batch.set(db.collection("verify").doc(token), {
-    name: s.studentname, type: s.cardtype || "Student", group: s["class"] || "", photo, active
+    name: s.studentname, type: s.cardtype || "Student", group: s["class"] || "", photo, active,
+    number: s.admissionnumber || "", gender: s.gender || "", birth: s.dateofbirth || "", ...extra
   });
   await batch.commit();
   await load();
@@ -172,13 +208,38 @@ async function verify(token) {
   try {
     const d = await db.collection("verify").doc(token).get({ source: "server" });
     if (!d.exists) return say("NOT FOUND: this is not a valid school ID.");
-    const p = d.data(), card = document.createElement("article"); card.className = "id";
-    const status = document.createElement("p"); status.className = "big";
-    status.textContent = p.active ? "✅ VALID ID" : "❌ ID NOT ACTIVE";
-    const h = document.createElement("h2"); h.textContent = p.name;
-    const info = document.createElement("p"); info.textContent = p.type + (p.group ? " · " + p.group : "");
-    card.append(status); if (p.photo) card.append(photoEl(p.photo)); card.append(h, info);
-    $("verify").replaceChildren(card); say("");
+    const p = d.data(), card = document.createElement("article"); card.className = "id full";
+    const schoolDoc = await db.collection("verify").doc("school").get();
+    const school = schoolDoc.exists ? schoolDoc.data() : {};
+    const add = (tag, text, cls) => {
+      const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; card.append(el); return el;
+    };
+    const pic = (src, alt, cls) => {
+      const img = document.createElement("img"); img.src = src; img.alt = alt; img.className = cls || ""; return img;
+    };
+    const day = v => v ? v.split("-").reverse().join("/") : "-";
+    const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    if (school.logo) card.append(pic(school.logo, "School logo", "logo"));
+    add("h2", "Brilliant School");
+    add("div", (p.type || "Student").toUpperCase() + " IDENTITY CARD");
+    if (p.photo) card.append(pic(p.photo, "Holder", "photo"));
+    add("h2", p.name);
+    const dl = add("dl", "");
+    [["ID number", p.number], ["Class / dept", p.group], ["Gender", p.gender], ["Date of birth", p.birth], ["Date issued", day(p.issued)], ["Expiry date", day(p.expiry)]].forEach(([label, value]) => {
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = label; dd.textContent = value || "-"; dl.append(dt, dd);
+    });
+    const signs = add("div", "", "signs");
+    [[p.signature, "Holder"], [school.stamp, "School stamp"], [school.headSign, "Headteacher"]].forEach(([src, label]) => {
+      const box = document.createElement("div"), name = document.createElement("span");
+      const img = pic(src || "", label); if (!src) img.style.visibility = "hidden";
+      name.textContent = label; box.append(img, name); signs.append(box);
+    });
+    const qr = add("div", "", "qr"); drawQR(qr, { verifytoken: token, admissionnumber: p.number });
+    qr.querySelector("a").remove();
+    add("p", !p.active ? "❌ ID NOT ACTIVE" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ VALID ID", "big");
+    const print = button("Print / Save as PDF", () => window.print()); print.className = "noprint";
+    $("verify").replaceChildren(card, print); say("");
   } catch (e) { say("Couldn't check this ID. Check your internet and reload."); }
 }
 
@@ -201,6 +262,13 @@ $("loginBtn").onclick = async () => {
 };
 $("logoutBtn").onclick = async () => { await auth.signOut(); students = []; $("list").replaceChildren(); $("password").value = ""; say(""); };
 $("search").oninput = show;
+$("schoolBtn").onclick = () => run(async () => {
+  const data = {};
+  for (const k of ["logo", "stamp", "headSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
+  if (!Object.keys(data).length) return say("Choose an image first.");
+  await db.collection("verify").doc("school").set(data, { merge: true });
+  say("School images saved.");
+});
 $("addBtn").onclick = async () => {
   const data = {};
   FIELDS.forEach(([k]) => data[k] = $(k).value.trim());
