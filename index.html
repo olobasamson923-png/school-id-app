@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap">
-<title>Brilliant School Digital ID</title>
+<title>School Digital ID</title>
 <style>
 :root{--ink:#14284b;--paper:#eef2f8;--card:#fff;--gold:#f2b705;--line:#c9d3e3}
 *{box-sizing:border-box}
@@ -31,7 +31,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 </style>
 </head>
 <body>
-<header><h1>Brilliant School Digital ID</h1></header>
+<header><h1>School Digital ID</h1></header>
 <main>
 <div id="busy" role="status" hidden><i></i><span id="busyText"></span></div>
 <p id="msg" role="status"></p>
@@ -44,6 +44,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 <section id="dash" hidden>
   <details>
     <summary>Add a student or staff</summary>
+    <select id="school"></select>
     <select id="cardType"><option value="Student">STUDENT</option><option value="Staff">STAFF</option></select>
     <input id="surname" placeholder="Surname">
     <input id="givenName" placeholder="Given name">
@@ -58,6 +59,11 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
   </details>
   <details>
     <summary>School logo, stamp and signature</summary>
+    <input id="newName" placeholder="New school name" maxlength="50">
+    <input id="newMotto" placeholder="New school motto (optional)" maxlength="60">
+    <input id="newValues" placeholder="Words at the bottom of the card (optional)" maxlength="60">
+    <button id="newSchoolBtn">Add new school</button>
+    <label>Images are for <select id="schoolPick"></select></label>
     <label>School logo <input id="logo" type="file" accept="image/*"></label>
     <label>School stamp <input id="stamp" type="file" accept="image/*"></label>
     <label>Headteacher's signature <input id="headSign" type="file" accept="image/*"></label>
@@ -75,7 +81,13 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
+// ===== CHANGE ONLY THE SCHOOL NAME HERE =====
+const SCHOOL_NAME = "Brilliant School";
+const MOTTO = "Knowledge is Power";
+const VALUES = "DISCIPLINE  •  QUALITY  •  HARDWORKING";
+// ============================================
 const $ = id => document.getElementById(id);
+document.title = document.querySelector("header h1").textContent = SCHOOL_NAME + " Digital ID";
 const say = text => $("msg").textContent = text;
 if (!window.firebase) { say("Couldn't load Firebase. Check your internet and reload."); }
 firebase.initializeApp({
@@ -87,7 +99,14 @@ firebase.initializeApp({
   appId: "1:579224697040:web:e7a430d732bf33a438c6d5"
 });
 const auth = firebase.auth(), db = firebase.firestore();
-const FIELDS = [["surname","Surname"],["givenName","Given name"],["otherName","Other name"],["cardType","Type"],["admissionNumber","ID number"],["class","Class / dept"],["gender","Gender"],["dateOfBirth","Date of birth"],["studentPhone","Phone"]];
+let schools = {};
+const schoolDoc = id => db.collection("verify").doc(id ? "school-" + id : "school");
+const schoolName = id => schools[id] || SCHOOL_NAME;
+function fillSchools(select, value = select.value) {
+  select.replaceChildren(new Option(SCHOOL_NAME, ""), ...Object.entries(schools).map(([id, name]) => new Option(name, id)));
+  select.value = value;
+}
+const FIELDS = [["surname","Surname"],["givenName","Given name"],["otherName","Other name"],["cardType","Type"],["admissionNumber","ID number"],["class","Class / dept"],["gender","Gender"],["dateOfBirth","Date of birth"],["studentPhone","Phone"],["school","School"]];
 // Matches old names like "Admission number" or "Studentname" too
 const clean = k => k.toLowerCase().replace(/[^a-z]/g, "");
 let students = [];
@@ -144,7 +163,7 @@ function show() {
     const dl = document.createElement("dl");
     FIELDS.slice(3).forEach(([key, label]) => {
       const dt = document.createElement("dt"), dd = document.createElement("dd");
-      dt.textContent = label; dd.textContent = (key === "gender" || key === "cardType" ? (s[clean(key)] || "").toUpperCase() : s[clean(key)]) || "-"; dl.append(dt, dd);
+      dt.textContent = label; dd.textContent = (key === "gender" || key === "cardType" ? (s[clean(key)] || "").toUpperCase() : s[clean(key)]) || "-"; if (key === "school") dd.textContent = schoolName(s.school); dl.append(dt, dd);
     });
     if (personSection(s)) dl.insertAdjacentHTML("beforeend", "<dt>Section</dt><dd>" + personSection(s) + "</dd>");
     if (s.photo) card.append(photoEl(s.photo));
@@ -173,7 +192,11 @@ function show() {
 
 // Once saved, the logo and stamp are locked so they stay the same on every card
 async function lockSchool() {
-  const d = await db.collection("verify").doc("school").get({ source: "server" });
+  const main = await schoolDoc("").get({ source: "server" });
+  schools = (main.exists && main.data().schools) || {};
+  fillSchools($("school")); fillSchools($("schoolPick"));
+  const id = $("schoolPick").value;
+  const d = id ? await schoolDoc(id).get({ source: "server" }) : main;
   for (const k of ["logo", "stamp"]) $(k).parentElement.hidden = !!(d.exists && d.data()[k]);
 }
 async function load() {
@@ -232,9 +255,10 @@ function editForm(s) {
   const inputs = {};
   FIELDS.forEach(([key, text]) => {
     const l = document.createElement("label"); l.textContent = text;
-    const i = document.createElement(key === "cardType" || key === "gender" ? "select" : "input");
-    if (i.tagName === "SELECT") (key === "gender" ? ["", "MALE", "FEMALE"] : ["Student", "Staff"]).forEach(v => i.add(new Option(v ? v.toUpperCase() : "Gender", v)));
-    i.value = key === "gender" ? (s.gender || "").toUpperCase() : s[clean(key)] || (key === "cardType" ? "Student" : "");
+    const i = document.createElement(["cardType", "gender", "school"].includes(key) ? "select" : "input");
+    if (key === "school") fillSchools(i, s.school || "");
+    else if (i.tagName === "SELECT") (key === "gender" ? ["", "MALE", "FEMALE"] : ["Student", "Staff"]).forEach(v => i.add(new Option(v ? v.toUpperCase() : "Gender", v)));
+    if (key !== "school") i.value = key === "gender" ? (s.gender || "").toUpperCase() : s[clean(key)] || (key === "cardType" ? "Student" : "");
     if (key === "studentPhone") { const phones = phoneList(s.studentphone); inputs[key] = phones; box.append("Phone numbers", phones); return; }
     if (key === "class") { const depts = deptList(s["class"], inputs.cardType); inputs[key] = depts; box.append("Class / departments", depts); return; }
     const part = ["surname", "givenName", "otherName"].indexOf(key);
@@ -288,7 +312,7 @@ async function publish(s, changes = {}) {
   ["issued", "expiry", "signature", "position", "classled"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
   batch.update(s.ref, { verifyToken: token, photo, active, ...extra });
   batch.set(db.collection("verify").doc(token), {
-    name: s.studentname, surname: s.surname || "", given: s.givenname || "", other: s.othername || "", type: s.cardtype || "Student", group: s["class"] || "", photo, active,
+    name: s.studentname, surname: s.surname || "", given: s.givenname || "", other: s.othername || "", type: s.cardtype || "Student", group: s["class"] || "", school: s.school || "", photo, active,
     number: s.admissionnumber || "", gender: s.gender || "", birth: s.cardtype === "Staff" ? "" : s.dateofbirth || "",
     phone: s.cardtype === "Staff" ? s.studentphone || "" : "", ...extra
   });
@@ -318,6 +342,7 @@ function loadImg(src) {
 async function drawCard(side, p, school, qr) {
   const [logo, photo, holder, stamp, head] = await Promise.all([school.logo, p.photo, p.signature, school.stamp, school.headSign].map(loadImg));
   const c = document.createElement("canvas"); c.width = 1011; c.height = 638;
+  const title = school.name || SCHOOL_NAME, motto = school.name ? school.motto || "" : MOTTO, words = school.name ? school.values || "" : VALUES;
   const x = c.getContext("2d"), staff = p.type === "Staff";
   const text = (t, left, top, size, color, max = 900, weight = 800, align = "left") => {
     x.fillStyle = color; x.textAlign = align;
@@ -366,8 +391,8 @@ async function drawCard(side, p, school, qr) {
   shape("#f2b70555", [900, 0], [950, 0], [860, 150], [810, 150]);
   circle(95, 80, 62, "#fff");
   x.save(); x.beginPath(); x.arc(95, 80, 58, 0, 7); x.clip(); fit(logo, 41, 26, 108, 108); x.restore();
-  text("BRILLIANT SCHOOL", 180, 82, 60, "#fff", 800, 900);
-  text("Knowledge is Power", 182, 124, 28, GOLD, 800, 700);
+  text(title.toUpperCase(), 180, 82, 60, "#fff", 800, 900);
+  text(motto, 182, 124, 28, GOLD, 800, 700);
 
   // footer
   x.fillStyle = blend(0, 582, 1011, 638, "#071230", "#1f4592", "#071230"); x.fillRect(0, 582, 1011, 56);
@@ -410,9 +435,9 @@ async function drawCard(side, p, school, qr) {
     text("Holder's signature", 470, 568, 17, NAVY, 270, 700, "center");
     x.fillStyle = blend(48, 488, 282, 538, "#071230", "#2a5ab8"); x.fillRect(48, 488, 234, 50);
     text(staff ? "STAFF ID CARD" : "STUDENT ID CARD", 165, 521, 22, "#fff", 220, 800, "center");
-    text("DISCIPLINE  •  QUALITY  •  HARDWORKING", 505, 619, 23, "#fff", 950, 700, "center");
+    text(words, 505, 619, 23, "#fff", 950, 700, "center");
   } else {
-    ["This card is the property of Brilliant School.", "It is not transferable. If found, please", "return it to the school."]
+    ["This card is the property of " + title + ".", "It is not transferable. If found, please", "return it to the school."]
       .forEach((line, i) => text(line, 50, 220 + i * 38, 26, NAVY, 610, 700));
     text("DATE ISSUED", 50, 360, 19, BLUE, 250, 700); text(day(p.issued), 50, 396, 31, NAVY, 250);
     text("EXPIRY DATE", 340, 360, 19, BLUE, 250, 700); text(day(p.expiry), 340, 396, 31, NAVY, 250);
@@ -424,7 +449,7 @@ async function drawCard(side, p, school, qr) {
     x.fillStyle = "#fff"; x.fillRect(701, 203, 264, 264);
     if (qr) x.drawImage(qr, 713, 215, 240, 240);
     text("SCAN TO VERIFY", 833, 520, 26, NAVY, 280, 900, "center");
-    text("BRILLIANT SCHOOL DIGITAL ID", 505, 619, 23, "#fff", 950, 700, "center");
+    text(title.toUpperCase() + " DIGITAL ID", 505, 619, 23, "#fff", 950, 700, "center");
   }
   return c;
 }
@@ -440,8 +465,9 @@ async function verify(token) {
     const d = await db.collection("verify").doc(token).get({ source: "server" });
     if (!d.exists) return say("NOT FOUND: this is not a valid school ID.");
     const p = d.data();
-    const schoolDoc = await db.collection("verify").doc("school").get();
-    const school = schoolDoc.exists ? schoolDoc.data() : {};
+    const found = await schoolDoc(p.school).get();
+    const school = found.exists ? found.data() : {};
+    document.title = document.querySelector("header h1").textContent = (school.name || SCHOOL_NAME) + " Digital ID";
     const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
     const temp = document.createElement("div");
@@ -505,11 +531,23 @@ let addPhones = phoneList("");
 $("studentPhone").append(addPhones);
 let addDepts = deptList("", $("cardType"));
 $("class").append(addDepts);
+$("schoolPick").onchange = () => run(lockSchool);
+$("newSchoolBtn").onclick = () => run(async () => {
+  const name = $("newName").value.trim(), id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (!id) return say("Enter the school name.");
+  if (schools[id] || name.toLowerCase() === SCHOOL_NAME.toLowerCase()) return say("That school is already added.");
+  await schoolDoc(id).set({ name, motto: $("newMotto").value.trim(), values: $("newValues").value.trim() });
+  await schoolDoc("").set({ schools: { [id]: name } }, { merge: true });
+  await lockSchool();
+  $("schoolPick").value = id; await lockSchool();
+  ["newName", "newMotto", "newValues"].forEach(k => $(k).value = "");
+  say("School added. Now choose its logo, stamp and signature.");
+});
 $("schoolBtn").onclick = () => run(async () => {
   const data = {};
   for (const k of ["logo", "stamp", "headSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
   if (!Object.keys(data).length) return say("Choose an image first.");
-  await db.collection("verify").doc("school").set(data, { merge: true });
+  await schoolDoc($("schoolPick").value).set(data, { merge: true });
   await lockSchool();
   $("headSign").value = "";
   say("School images saved.");
@@ -529,7 +567,7 @@ $("addBtn").onclick = async () => {
     data.photo = await shrink($("photo").files[0]);
     await db.collection("STUDENTS").add(data);
     $("photo").value = "";
-    FIELDS.forEach(([k]) => { if (!["cardType", "studentPhone", "class"].includes(k)) $(k).value = ""; });
+    FIELDS.forEach(([k]) => { if (!["cardType", "studentPhone", "class", "school"].includes(k)) $(k).value = ""; });
     addPhones = phoneList(""); $("studentPhone").replaceChildren(addPhones);
     addDepts = deptList("", $("cardType")); $("class").replaceChildren(addDepts);
     await load(); say("Added. ID number: " + data.admissionNumber);
