@@ -94,14 +94,13 @@ function sectionOf(group = "") {
   return m ? (m[1] <= 3 ? "LOWER PRIMARY" : "UPPER PRIMARY") : "";
 }
 const personSection = s => sectionOf(s.cardtype === "Staff" ? s.classled : s["class"]);
-const titleCase = v => v.toLowerCase().replace(/(^|[\s\-(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
-// Surname in capitals, given name with a first capital, other name exactly as typed
+// Surname in capitals; given and other names exactly as typed
 function nameParts(surname, given, other, full) {
   if (!surname && !given && !other) {
     const w = String(full || "").trim().split(/\s+/);
     [surname, given, other] = [w[0], w[1] || "", w.slice(2).join(" ")];
   }
-  return [(surname || "").trim().toUpperCase(), titleCase((given || "").trim()), (other || "").trim()];
+  return [(surname || "").trim().toUpperCase(), (given || "").trim(), (other || "").trim()];
 }
 const partsOf = s => nameParts(s.surname, s.givenname, s.othername, s.studentname);
 const fullName = v => nameParts(v.surname, v.givenName, v.otherName).filter(Boolean).join(" ");
