@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap">
 <title>Brilliant School Digital ID</title>
 <style>
 :root{--ink:#14284b;--paper:#eef2f8;--card:#fff;--gold:#f2b705;--line:#c9d3e3}
@@ -44,6 +45,23 @@ img.photo{width:110px;height:130px;object-fit:cover;border-radius:6px;display:bl
 .terms{left:4cqw;top:13cqw;width:60cqw;font-size:2.7cqw}
 .dates{left:4cqw;top:29cqw;width:60cqw;font-size:3cqw;font-weight:700;white-space:pre-line}
 .card img.stamp{left:8cqw;bottom:2cqw;width:22cqw;height:15cqw;mix-blend-mode:multiply}
+.card{font-family:Montserrat,system-ui,sans-serif;font-weight:700;color:var(--ink)}
+.card::before{content:"";position:absolute;inset:0;background:
+ linear-gradient(325deg,#0b1a3a 0 13%,var(--gold) 13% 16%,#1f4592 16% 19%,transparent 19%),
+ radial-gradient(circle at 100% 30%,#1f459230 0 22%,transparent 22.3%),
+ radial-gradient(circle at 0 100%,#f2b70555 0 16%,transparent 16.3%),
+ repeating-linear-gradient(45deg,#1f45920a 0 2px,transparent 2px 9px)}
+.card img.mark{right:4cqw;top:22cqw;width:32cqw;height:32cqw;opacity:.09}
+.school{font-weight:900;letter-spacing:0}.motto{font-weight:700}
+.name{font-weight:900;text-transform:uppercase;font-size:4.3cqw;color:#0b1a3a}
+.role{left:33cqw;top:23cqw;font-size:2.9cqw;font-weight:800;background:var(--gold);padding:.4cqw 2cqw;border-radius:1cqw;max-width:64cqw;white-space:nowrap;overflow:hidden;text-transform:uppercase}
+.card dl{top:29.5cqw}.card dt{color:#1f4592}.card dd{font-weight:800}
+.terms,.dates{font-weight:700}
+.card .sign span{font-weight:800}
+.card .sign.head{left:5cqw;width:50cqw;height:16cqw}
+.card .sign.head img{width:50%}.card .sign.head img.sig{left:42%}.card .sign.head img.seal{left:8%}
+.card .code{background:#fff;border:.8cqw solid var(--gold);border-radius:2cqw;box-sizing:border-box}
+.scan{background:#fff;border-radius:1cqw;font-weight:900}
 @media print{header,#msg,.noprint,.big{display:none!important}main{padding:0;margin:0}.card{width:85.6mm;box-shadow:none;border:1px solid #999;break-inside:avoid}}
 </style>
 </head>
@@ -129,6 +147,12 @@ function show() {
       i.onchange = () => run(async () => publish(s, { [key]: type === "file" ? await fit(i.files[0]) : i.value }));
       l.append(i); extra.append(l);
     });
+    if (s.cardtype === "Staff") {
+      const l = document.createElement("label"), i = document.createElement("input");
+      l.textContent = "Job title (e.g. Mathematics Teacher)"; i.value = s.position || ""; i.maxLength = 40;
+      i.onchange = () => run(() => publish(s, { position: i.value.trim() }));
+      l.append(i); extra.prepend(l);
+    }
     card.append(extra, label,
       button(s.verifytoken ? "Show QR code" : "Create QR code", () => run(async () => {
         if (!s.verifytoken) await publish(s);
@@ -196,11 +220,12 @@ async function publish(s, changes = {}) {
   const active = changes.active ?? s.active !== "false";
   const batch = db.batch();
   const extra = {};
-  ["issued", "expiry", "signature"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
+  ["issued", "expiry", "signature", "position"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
   batch.update(s.ref, { verifyToken: token, photo, active, ...extra });
   batch.set(db.collection("verify").doc(token), {
     name: s.studentname, type: s.cardtype || "Student", group: s["class"] || "", photo, active,
-    number: s.admissionnumber || "", gender: s.gender || "", birth: s.dateofbirth || "", ...extra
+    number: s.admissionnumber || "", gender: s.gender || "", birth: s.cardtype === "Staff" ? "" : s.dateofbirth || "",
+    phone: s.cardtype === "Staff" ? s.studentphone || "" : "", ...extra
   });
   await batch.commit();
   await load();
@@ -240,6 +265,7 @@ async function verify(token) {
     const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
     const front = document.createElement("article"); front.className = "card";
+    pic(front, school.logo, "", "mark");
     const top = el(front, "div", "top");
     pic(top, school.logo, "School logo");
     el(top, "div", "school", "BRILLIANT SCHOOL");
@@ -247,8 +273,10 @@ async function verify(token) {
     if (p.photo) pic(front, p.photo, "Holder", "face"); else el(front, "img", "face").alt = "";
     el(front, "div", "type", (p.type || "Student").toUpperCase() + " ID");
     el(front, "div", "name", p.name);
+    const staff = p.type === "Staff";
+    el(front, "div", "role", staff ? p.position || "Staff Member" : "Student");
     const dl = el(front, "dl", "");
-    [["ID number", p.number], ["Class / dept", p.group], ["Gender", p.gender], ["Date of birth", p.birth]].forEach(([label, value]) => {
+    [[staff ? "Staff number" : "ID number", p.number], [staff ? "Department" : "Class", p.group], ["Gender", p.gender], staff ? ["Phone", p.phone] : ["Date of birth", p.birth]].forEach(([label, value]) => {
       el(dl, "dt", "", label); el(dl, "dd", "", value || "-");
     });
     sign(front, p.signature, "Holder's signature", "holder");
@@ -257,8 +285,11 @@ async function verify(token) {
     el(back, "div", "strip");
     el(back, "div", "terms", "This card is the property of Brilliant School. It is not transferable. If found, please return it to the school.");
     el(back, "div", "dates", "Date issued: " + day(p.issued) + "\nExpiry date: " + day(p.expiry));
-    pic(back, school.stamp, "School stamp", "stamp");
-    sign(back, school.headSign, "Headteacher", "head");
+    pic(back, school.logo, "", "mark");
+    const head = el(back, "div", "sign head");
+    pic(head, school.stamp, "School stamp", "seal");
+    pic(head, school.headSign, "Headteacher's signature", "sig");
+    el(head, "span", "", "Headteacher's signature & stamp");
     const holder = document.createElement("div");
     drawQR(holder, { verifytoken: token, admissionnumber: p.number });
     back.append(holder.querySelector("img"));
