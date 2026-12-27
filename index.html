@@ -46,8 +46,8 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <summary>Add a student or staff</summary>
     <select id="cardType"><option value="Student">STUDENT</option><option value="Staff">STAFF</option></select>
     <input id="surname" placeholder="Surname">
-    <input id="otherName" placeholder="Other name (if any)">
     <input id="givenName" placeholder="Given name">
+    <input id="otherName" placeholder="Other name (if any)">
     <input id="admissionNumber" placeholder="ID number (leave blank to create automatically)">
     <input id="class" placeholder="Class or department">
     <select id="gender"><option value="">Gender</option><option>MALE</option><option>FEMALE</option></select>
@@ -87,7 +87,7 @@ firebase.initializeApp({
   appId: "1:579224697040:web:e7a430d732bf33a438c6d5"
 });
 const auth = firebase.auth(), db = firebase.firestore();
-const FIELDS = [["surname","Surname"],["otherName","Other name"],["givenName","Given name"],["cardType","Type"],["admissionNumber","ID number"],["class","Class / dept"],["gender","Gender"],["dateOfBirth","Date of birth"],["studentPhone","Phone"]];
+const FIELDS = [["surname","Surname"],["givenName","Given name"],["otherName","Other name"],["cardType","Type"],["admissionNumber","ID number"],["class","Class / dept"],["gender","Gender"],["dateOfBirth","Date of birth"],["studentPhone","Phone"]];
 // Matches old names like "Admission number" or "Studentname" too
 const clean = k => k.toLowerCase().replace(/[^a-z]/g, "");
 let students = [];
@@ -108,8 +108,7 @@ function nameParts(surname, given, other, full) {
   return [(surname || "").trim().toUpperCase(), (given || "").trim(), (other || "").trim()];
 }
 const partsOf = s => nameParts(s.surname, s.givenname, s.othername, s.studentname);
-const inOrder = ([surname, given, other]) => [surname, other, given];
-const fullName = v => inOrder(nameParts(v.surname, v.givenName, v.otherName)).filter(Boolean).join(" ");
+const fullName = v => nameParts(v.surname, v.givenName, v.otherName).filter(Boolean).join(" ");
 const splitPhones = v => String(v || "").split(/[\/,;]+/).map(n => n.trim()).filter(Boolean);
 // Up to 3 phone boxes; saved together as "number / number"
 function phoneList(value) {
@@ -132,7 +131,7 @@ function show() {
     && (!$("section").value || personSection(s) === $("section").value));
   $("list").replaceChildren(...found.map(s => {
     const card = document.createElement("article"); card.className = "id";
-    const h = document.createElement("h2"); h.textContent = inOrder(partsOf(s)).filter(Boolean).join(" ") || "No name";
+    const h = document.createElement("h2"); h.textContent = partsOf(s).filter(Boolean).join(" ") || "No name";
     const dl = document.createElement("dl");
     FIELDS.slice(3).forEach(([key, label]) => {
       const dt = document.createElement("dt"), dd = document.createElement("dd");
@@ -372,9 +371,9 @@ async function drawCard(side, p, school, qr) {
       const r = Math.max(236 / photo.width, 236 / photo.height);
       x.drawImage(photo, 165 - photo.width * r / 2, 335 - photo.height * r / 2, photo.width * r, photo.height * r); x.restore();
     } else text("PHOTO", 165, 345, 26, "#7a89a8", 200, 800, "center");
-    inOrder(nameParts(p.surname, p.given, p.other, p.name)).forEach((value, i) => {
+    nameParts(p.surname, p.given, p.other, p.name).forEach((value, i) => {
       const left = [335, 575, 800][i], width = [225, 210, 185][i];
-      text(["SURNAME", "OTHER NAME", "GIVEN NAME"][i], left, 193, 17, BLUE, width, 700);
+      text(["SURNAME", "GIVEN NAME", "OTHER NAME"][i], left, 193, 17, BLUE, width, 700);
       text(value || "-", left, 232, 34, NAVY, width, 900);
     });
     const role = (staff ? p.position || "Staff Member" : "Student").toUpperCase();
