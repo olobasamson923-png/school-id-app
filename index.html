@@ -24,11 +24,16 @@ img.photo{width:110px;height:130px;object-fit:cover;border-radius:6px;display:bl
 .qr img.code{width:200px;display:block;margin:auto}
 .big{font-size:1.4rem;font-weight:700;text-align:center}
 canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow:0 4px 14px #14284b40}
+#busy{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#14284bcc;color:#fff;font-weight:700}
+#busy i{width:56px;height:56px;border-radius:50%;border:6px solid #ffffff40;border-top-color:var(--gold);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#msg:not(:empty){position:sticky;top:0;z-index:5;background:#fff3cd;padding:10px;border-radius:6px}
 </style>
 </head>
 <body>
 <header><h1>Brilliant School Digital ID</h1></header>
 <main>
+<div id="busy" role="status" hidden><i></i><span id="busyText"></span></div>
 <p id="msg" role="status"></p>
 <section id="verify" hidden></section>
 <section id="login">
@@ -41,8 +46,8 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <summary>Add a student or staff</summary>
     <select id="cardType"><option value="Student">STUDENT</option><option value="Staff">STAFF</option></select>
     <input id="surname" placeholder="Surname">
-    <input id="givenName" placeholder="Given name">
     <input id="otherName" placeholder="Other name (if any)">
+    <input id="givenName" placeholder="Given name">
     <input id="admissionNumber" placeholder="ID number (leave blank to create automatically)">
     <input id="class" placeholder="Class or department">
     <select id="gender"><option value="">Gender</option><option>MALE</option><option>FEMALE</option></select>
@@ -82,7 +87,7 @@ firebase.initializeApp({
   appId: "1:579224697040:web:e7a430d732bf33a438c6d5"
 });
 const auth = firebase.auth(), db = firebase.firestore();
-const FIELDS = [["surname","Surname"],["givenName","Given name"],["otherName","Other name"],["cardType","Type"],["admissionNumber","ID number"],["class","Class / dept"],["gender","Gender"],["dateOfBirth","Date of birth"],["studentPhone","Phone"]];
+const FIELDS = [["surname","Surname"],["otherName","Other name"],["givenName","Given name"],["cardType","Type"],["admissionNumber","ID number"],["class","Class / dept"],["gender","Gender"],["dateOfBirth","Date of birth"],["studentPhone","Phone"]];
 // Matches old names like "Admission number" or "Studentname" too
 const clean = k => k.toLowerCase().replace(/[^a-z]/g, "");
 let students = [];
@@ -103,7 +108,8 @@ function nameParts(surname, given, other, full) {
   return [(surname || "").trim().toUpperCase(), (given || "").trim(), (other || "").trim()];
 }
 const partsOf = s => nameParts(s.surname, s.givenname, s.othername, s.studentname);
-const fullName = v => nameParts(v.surname, v.givenName, v.otherName).filter(Boolean).join(" ");
+const inOrder = ([surname, given, other]) => [surname, other, given];
+const fullName = v => inOrder(nameParts(v.surname, v.givenName, v.otherName)).filter(Boolean).join(" ");
 const splitPhones = v => String(v || "").split(/[\/,;]+/).map(n => n.trim()).filter(Boolean);
 // Up to 3 phone boxes; saved together as "number / number"
 function phoneList(value) {
@@ -126,7 +132,7 @@ function show() {
     && (!$("section").value || personSection(s) === $("section").value));
   $("list").replaceChildren(...found.map(s => {
     const card = document.createElement("article"); card.className = "id";
-    const h = document.createElement("h2"); h.textContent = partsOf(s).filter(Boolean).join(" ") || "No name";
+    const h = document.createElement("h2"); h.textContent = inOrder(partsOf(s)).filter(Boolean).join(" ") || "No name";
     const dl = document.createElement("dl");
     FIELDS.slice(3).forEach(([key, label]) => {
       const dt = document.createElement("dt"), dd = document.createElement("dd");
@@ -179,10 +185,13 @@ function photoEl(src) {
 function button(text, action) {
   const b = document.createElement("button"); b.textContent = text; b.onclick = action; return b;
 }
-async function run(task) {
+const busy = text => { $("busy").hidden = !text; $("busyText").textContent = text || ""; };
+async function run(task, label = "Please wait...") {
+  busy(label);
   say("Please wait...");
   try { await task(); if ($("msg").textContent === "Please wait...") say(""); }
   catch (e) { say("Something went wrong: " + e.message); }
+  finally { busy(""); }
 }
 // Makes the photo small enough to save inside the database
 async function shrink(file) {
@@ -257,7 +266,7 @@ function editForm(s) {
       await load();
       await publish(students.find(x => x.ref.id === s.ref.id), changes);
       say("Saved.");
-    })));
+    }, "Saving changes...")));
   return box;
 }
 // Saves the private record and the small public one that the QR code shows
@@ -363,9 +372,9 @@ async function drawCard(side, p, school, qr) {
       const r = Math.max(236 / photo.width, 236 / photo.height);
       x.drawImage(photo, 165 - photo.width * r / 2, 335 - photo.height * r / 2, photo.width * r, photo.height * r); x.restore();
     } else text("PHOTO", 165, 345, 26, "#7a89a8", 200, 800, "center");
-    nameParts(p.surname, p.given, p.other, p.name).forEach((value, i) => {
+    inOrder(nameParts(p.surname, p.given, p.other, p.name)).forEach((value, i) => {
       const left = [335, 575, 800][i], width = [225, 210, 185][i];
-      text(["SURNAME", "GIVEN NAME", "OTHER NAME"][i], left, 193, 17, BLUE, width, 700);
+      text(["SURNAME", "OTHER NAME", "GIVEN NAME"][i], left, 193, 17, BLUE, width, 700);
       text(value || "-", left, 232, 34, NAVY, width, 900);
     });
     const role = (staff ? p.position || "Staff Member" : "Student").toUpperCase();
@@ -500,6 +509,7 @@ $("addBtn").onclick = async () => {
   if (!data.surname) return say("Enter the surname.");
   data.studentName = fullName(data);
   $("addBtn").disabled = true;
+  busy("Saving...");
   try {
     await load();
     data.admissionNumber ||= nextCode(data.cardType);
@@ -513,6 +523,7 @@ $("addBtn").onclick = async () => {
     await load(); say("Added. ID number: " + data.admissionNumber);
   } catch (e) { say("Couldn't add record: " + e.message); }
   $("addBtn").disabled = false;
+  busy("");
 };
 </script>
 </body>
