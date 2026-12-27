@@ -49,7 +49,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <input id="givenName" placeholder="Given name">
     <input id="otherName" placeholder="Other name (if any)">
     <input id="admissionNumber" placeholder="ID number (leave blank to create automatically)">
-    <input id="class" placeholder="Class or department">
+    <div id="class"></div>
     <select id="gender"><option value="">Gender</option><option>MALE</option><option>FEMALE</option></select>
     <input id="dateOfBirth" placeholder="Date of birth (DD/MM/YYYY)">
     <div id="studentPhone"></div>
@@ -111,18 +111,27 @@ const partsOf = s => nameParts(s.surname, s.givenname, s.othername, s.studentnam
 const fullName = v => nameParts(v.surname, v.givenName, v.otherName).filter(Boolean).join(" ");
 const splitPhones = v => String(v || "").split(/[\/,;]+/).map(n => n.trim()).filter(Boolean);
 // Up to 3 phone boxes; saved together as "number / number"
-function phoneList(value) {
+function phoneList(value, hint = "Phone number", more = "+ Add another number", type = "tel") {
   const wrap = document.createElement("div");
-  const add = button("+ Add another number", () => input(""));
+  const add = button(more, () => input(""));
   add.type = "button";
   function input(v) {
-    const i = document.createElement("input"); i.type = "tel"; i.value = v; i.placeholder = "Phone number";
+    const i = document.createElement("input"); i.type = type; i.value = v; i.placeholder = hint;
     add.before(i); add.hidden = wrap.querySelectorAll("input").length >= 3;
   }
   wrap.append(add);
   (splitPhones(value).length ? splitPhones(value) : [""]).forEach(input);
   wrap.read = () => [...wrap.querySelectorAll("input")].map(i => i.value.trim()).filter(Boolean).join(" / ");
   return wrap;
+}
+
+// Staff can have up to 3 departments; students have one class
+function deptList(value, typeSelect) {
+  const list = phoneList(value, "Class or department", "+ Add another department", "text");
+  const add = list.querySelector("button");
+  const toggle = () => add.style.display = typeSelect.value === "Staff" ? "" : "none";
+  typeSelect.addEventListener("change", toggle); toggle();
+  return list;
 }
 
 function show() {
@@ -227,6 +236,7 @@ function editForm(s) {
     if (i.tagName === "SELECT") (key === "gender" ? ["", "MALE", "FEMALE"] : ["Student", "Staff"]).forEach(v => i.add(new Option(v ? v.toUpperCase() : "Gender", v)));
     i.value = key === "gender" ? (s.gender || "").toUpperCase() : s[clean(key)] || (key === "cardType" ? "Student" : "");
     if (key === "studentPhone") { const phones = phoneList(s.studentphone); inputs[key] = phones; box.append("Phone numbers", phones); return; }
+    if (key === "class") { const depts = deptList(s["class"], inputs.cardType); inputs[key] = depts; box.append("Class / departments", depts); return; }
     const part = ["surname", "givenName", "otherName"].indexOf(key);
     if (part > -1) i.value = partsOf(s)[part];
     inputs[key] = i; l.append(i); box.append(l);
@@ -250,7 +260,7 @@ function editForm(s) {
     button("Generate new ID number", () => inputs.admissionNumber.value = nextCode(inputs.cardType.value)),
     button("Save changes", () => run(async () => {
       const values = {};
-      FIELDS.forEach(([k]) => values[k] = k === "studentPhone" ? inputs[k].read() : inputs[k].value.trim());
+      FIELDS.forEach(([k]) => values[k] = k === "studentPhone" || k === "class" ? inputs[k].read() : inputs[k].value.trim());
       const changes = { position: position.value.trim(), classled: classled.value.trim(), issued: issued.value, expiry: expiry.value };
       if (photo.files[0]) changes.photo = await shrink(photo.files[0]);
       if (signature.files[0]) changes.signature = await fit(signature.files[0]);
@@ -383,7 +393,7 @@ async function drawCard(side, p, school, qr) {
     [[staff ? "STAFF NUMBER" : "ID NUMBER", p.number], [staff ? "DEPARTMENT" : "CLASS", p.group], ["GENDER", (p.gender || "").toUpperCase()], staff ? ["PHONE", p.phone] : ["DATE OF BIRTH", p.birth]].forEach(([label, value], i) => {
       const left = i % 2 ? 660 : 335, top = i < 2 ? 340 : 425;
       text(label, left, top, 19, BLUE, 300, 700);
-      const phones = label === "PHONE" ? splitPhones(value) : [];
+      const phones = label === "PHONE" || label === "DEPARTMENT" ? splitPhones(value) : [];
       if (phones.length > 1) phones.slice(0, 3).forEach((n, j) => text(n, left, top + 26 + j * 22, 23, NAVY, 300, 800));
       else text(value || "-", left, top + 36, 31, NAVY, 300, 800);
     });
@@ -493,6 +503,8 @@ $("search").oninput = show;
 $("section").onchange = show;
 let addPhones = phoneList("");
 $("studentPhone").append(addPhones);
+let addDepts = deptList("", $("cardType"));
+$("class").append(addDepts);
 $("schoolBtn").onclick = () => run(async () => {
   const data = {};
   for (const k of ["logo", "stamp", "headSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
@@ -504,7 +516,7 @@ $("schoolBtn").onclick = () => run(async () => {
 });
 $("addBtn").onclick = async () => {
   const data = {};
-  FIELDS.forEach(([k]) => data[k] = k === "studentPhone" ? addPhones.read() : $(k).value.trim());
+  FIELDS.forEach(([k]) => data[k] = k === "studentPhone" ? addPhones.read() : k === "class" ? addDepts.read() : $(k).value.trim());
   if (!data.surname) return say("Enter the surname.");
   data.studentName = fullName(data);
   $("addBtn").disabled = true;
@@ -517,8 +529,9 @@ $("addBtn").onclick = async () => {
     data.photo = await shrink($("photo").files[0]);
     await db.collection("STUDENTS").add(data);
     $("photo").value = "";
-    FIELDS.forEach(([k]) => { if (k !== "cardType" && k !== "studentPhone") $(k).value = ""; });
+    FIELDS.forEach(([k]) => { if (!["cardType", "studentPhone", "class"].includes(k)) $(k).value = ""; });
     addPhones = phoneList(""); $("studentPhone").replaceChildren(addPhones);
+    addDepts = deptList("", $("cardType")); $("class").replaceChildren(addDepts);
     await load(); say("Added. ID number: " + data.admissionNumber);
   } catch (e) { say("Couldn't add record: " + e.message); }
   $("addBtn").disabled = false;
