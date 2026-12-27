@@ -23,46 +23,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0}dd{margin:0
 img.photo{width:110px;height:130px;object-fit:cover;border-radius:6px;display:block;margin-bottom:8px}
 .qr img.code{width:200px;display:block;margin:auto}
 .big{font-size:1.4rem;font-weight:700;text-align:center}
-.card{container-type:inline-size;width:100%;aspect-ratio:85.6/53.98;position:relative;overflow:hidden;border-radius:3.7% / 5.9%;margin:12px 0;box-shadow:0 4px 14px #14284b40;background:linear-gradient(135deg,#fff 55%,#e3ebfa);-webkit-print-color-adjust:exact;print-color-adjust:exact;line-height:1.25}
-.card *{position:absolute;margin:0}
-.card img{object-fit:contain}
-.top{left:0;top:0;width:100%;height:23%;background:linear-gradient(100deg,#0b1a3a,#1f4592);border-bottom:1.2cqw solid var(--gold);color:#fff}
-.top img{left:3cqw;top:1.3cqw;width:11.6cqw;height:11.6cqw;background:#fff;border-radius:50%;padding:.5cqw}
-.school{left:17cqw;top:2cqw;font-size:5.4cqw;font-weight:800;letter-spacing:.2cqw;white-space:nowrap}
-.motto{left:17cqw;top:9cqw;font-size:2.6cqw;color:var(--gold);font-style:italic}
-.card img.face{left:4cqw;top:18.5cqw;width:25cqw;height:25cqw;border-radius:50%;object-fit:cover;border:1cqw solid var(--gold);background:#dde4f0}
-.type{left:3cqw;width:27cqw;top:45cqw;text-align:center;background:var(--ink);color:#fff;border-radius:2cqw;font-size:2.8cqw;font-weight:700;padding:.6cqw 0}
-.name{left:33cqw;top:17cqw;width:64cqw;font-size:4.6cqw;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card dl{left:33cqw;top:24.5cqw;width:64cqw;display:grid;grid-template-columns:19cqw 1fr;gap:.5cqw;font-size:2.9cqw}
-.card dt,.card dd{position:static;white-space:nowrap;overflow:hidden}.card dt{color:#5a6a8a}.card dd{font-weight:700}
-.card .sign{width:27cqw;height:10cqw;bottom:3.5cqw;border-bottom:.3cqw solid var(--ink);box-sizing:content-box;padding-bottom:0}
-.card .sign img{left:0;top:0;width:100%;height:100%;mix-blend-mode:multiply}
-.card .sign span{top:100%;width:100%;text-align:center;font-size:2cqw}
-.sign.holder{left:33cqw}.sign.head{left:36cqw}
-.strip{left:0;top:0;width:100%;height:9cqw;background:var(--ink);border-bottom:1cqw solid var(--gold)}
-.card .code{right:3cqw;top:13cqw;width:28cqw;height:28cqw}
-.scan{right:3cqw;width:28cqw;top:42cqw;text-align:center;font-size:2.3cqw;font-weight:700}
-.terms{left:4cqw;top:13cqw;width:60cqw;font-size:2.7cqw}
-.dates{left:4cqw;top:29cqw;width:60cqw;font-size:3cqw;font-weight:700;white-space:pre-line}
-.card img.stamp{left:8cqw;bottom:2cqw;width:22cqw;height:15cqw;mix-blend-mode:multiply}
-.card{font-family:Montserrat,system-ui,sans-serif;font-weight:700;color:var(--ink)}
-.card::before{content:"";position:absolute;inset:0;background:
- linear-gradient(325deg,#0b1a3a 0 13%,var(--gold) 13% 16%,#1f4592 16% 19%,transparent 19%),
- radial-gradient(circle at 100% 30%,#1f459230 0 22%,transparent 22.3%),
- radial-gradient(circle at 0 100%,#f2b70555 0 16%,transparent 16.3%),
- repeating-linear-gradient(45deg,#1f45920a 0 2px,transparent 2px 9px)}
-.card img.mark{right:4cqw;top:22cqw;width:32cqw;height:32cqw;opacity:.09}
-.school{font-weight:900;letter-spacing:0}.motto{font-weight:700}
-.name{font-weight:900;text-transform:uppercase;font-size:4.3cqw;color:#0b1a3a}
-.role{left:33cqw;top:23cqw;font-size:2.9cqw;font-weight:800;background:var(--gold);padding:.4cqw 2cqw;border-radius:1cqw;max-width:64cqw;white-space:nowrap;overflow:hidden;text-transform:uppercase}
-.card dl{top:29.5cqw}.card dt{color:#1f4592}.card dd{font-weight:800}
-.terms,.dates{font-weight:700}
-.card .sign span{font-weight:800}
-.card .sign.head{left:5cqw;width:50cqw;height:16cqw}
-.card .sign.head img{width:50%}.card .sign.head img.sig{left:42%}.card .sign.head img.seal{left:8%}
-.card .code{background:#fff;border:.8cqw solid var(--gold);border-radius:2cqw;box-sizing:border-box}
-.scan{background:#fff;border-radius:1cqw;font-weight:900}
-@media print{header,#msg,.noprint,.big{display:none!important}main{padding:0;margin:0}.card{width:85.6mm;box-shadow:none;border:1px solid #999;break-inside:avoid}}
+canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow:0 4px 14px #14284b40}
 </style>
 </head>
 <body>
@@ -104,6 +65,7 @@ img.photo{width:110px;height:130px;object-fit:cover;border-radius:6px;display:bl
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const say = text => $("msg").textContent = text;
@@ -152,6 +114,10 @@ function show() {
       l.textContent = "Job title (e.g. Mathematics Teacher)"; i.value = s.position || ""; i.maxLength = 40;
       i.onchange = () => run(() => publish(s, { position: i.value.trim() }));
       l.append(i); extra.prepend(l);
+      const l2 = document.createElement("label"), i2 = document.createElement("input");
+      l2.textContent = "Class teacher of (e.g. P4 Light)"; i2.value = s.classled || ""; i2.maxLength = 30;
+      i2.onchange = () => run(() => publish(s, { classled: i2.value.trim() }));
+      l2.append(i2); l.after(l2);
     }
     card.append(extra, label,
       button(s.verifytoken ? "Show QR code" : "Create QR code", () => run(async () => {
@@ -220,7 +186,7 @@ async function publish(s, changes = {}) {
   const active = changes.active ?? s.active !== "false";
   const batch = db.batch();
   const extra = {};
-  ["issued", "expiry", "signature", "position"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
+  ["issued", "expiry", "signature", "position", "classled"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
   batch.update(s.ref, { verifyToken: token, photo, active, ...extra });
   batch.set(db.collection("verify").doc(token), {
     name: s.studentname, type: s.cardtype || "Student", group: s["class"] || "", photo, active,
@@ -242,6 +208,105 @@ function drawQR(box, s) {
   box.replaceChildren(img, link);
 }
 
+// Draws one side of the card at print quality (1011 x 638 = 85.6 x 54 mm at 300 dpi)
+const FONT = "Montserrat, system-ui, sans-serif", NAVY = "#0b1a3a", BLUE = "#1f4592", GOLD = "#f2b705";
+function loadImg(src) {
+  return new Promise(done => {
+    if (!src) return done(null);
+    const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src;
+  });
+}
+async function drawCard(side, p, school, qr) {
+  const [logo, photo, holder, stamp, head] = await Promise.all([school.logo, p.photo, p.signature, school.stamp, school.headSign].map(loadImg));
+  const c = document.createElement("canvas"); c.width = 1011; c.height = 638;
+  const x = c.getContext("2d"), staff = p.type === "Staff";
+  const text = (t, left, top, size, color, max = 900, weight = 800, align = "left") => {
+    x.fillStyle = color; x.textAlign = align;
+    do { x.font = weight + " " + size + "px " + FONT; } while (x.measureText(t).width > max && --size > 12);
+    x.fillText(t, left, top, max);
+  };
+  const shape = (color, ...points) => {
+    x.fillStyle = color; x.beginPath(); points.forEach(([a, b]) => x.lineTo(a, b)); x.fill();
+  };
+  const fit = (img, left, top, w, h, blend = "multiply") => {
+    if (!img) return;
+    const r = Math.min(w / img.width, h / img.height);
+    x.save(); x.globalCompositeOperation = blend;
+    x.drawImage(img, left + (w - img.width * r) / 2, top + (h - img.height * r) / 2, img.width * r, img.height * r);
+    x.restore();
+  };
+  const circle = (a, b, r, color) => { x.fillStyle = color; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
+  const day = v => v ? v.split("-").reverse().join("/") : "-";
+
+  // background with fine security-style lines
+  x.fillStyle = "#fff"; x.fillRect(0, 0, 1011, 638);
+  x.strokeStyle = "#1f459212"; x.lineWidth = 1.5;
+  for (let r = 40; r < 700; r += 14) { x.beginPath(); x.arc(1011, 638, r, 0, 7); x.stroke(); }
+  x.save(); x.globalAlpha = .07; fit(logo, 370, 210, 330, 330); x.restore();
+
+  // header
+  const grad = x.createLinearGradient(0, 0, 1011, 150); grad.addColorStop(0, NAVY); grad.addColorStop(1, BLUE);
+  x.fillStyle = grad; x.fillRect(0, 0, 1011, 150);
+  x.fillStyle = GOLD; x.fillRect(0, 150, 1011, 10);
+  shape("#ffffff14", [760, 0], [860, 0], [770, 150], [670, 150]);
+  shape("#f2b70555", [900, 0], [950, 0], [860, 150], [810, 150]);
+  circle(95, 80, 62, "#fff");
+  x.save(); x.beginPath(); x.arc(95, 80, 58, 0, 7); x.clip(); fit(logo, 41, 26, 108, 108); x.restore();
+  text("BRILLIANT SCHOOL", 180, 82, 60, "#fff", 800, 900);
+  text("Knowledge is Power", 182, 124, 28, GOLD, 800, 700);
+
+  // footer
+  x.fillStyle = NAVY; x.fillRect(0, 582, 1011, 56);
+  x.fillStyle = GOLD; x.fillRect(0, 576, 1011, 6);
+
+  if (side === "front") {
+    circle(165, 335, 132, GOLD); circle(165, 335, 123, "#fff"); circle(165, 335, 118, "#dde4f0");
+    if (photo) {
+      x.save(); x.beginPath(); x.arc(165, 335, 118, 0, 7); x.clip();
+      const r = Math.max(236 / photo.width, 236 / photo.height);
+      x.drawImage(photo, 165 - photo.width * r / 2, 335 - photo.height * r / 2, photo.width * r, photo.height * r); x.restore();
+    } else text("PHOTO", 165, 345, 26, "#7a89a8", 200, 800, "center");
+    text(p.name.toUpperCase(), 335, 228, 46, NAVY, 645, 900);
+    const role = (staff ? p.position || "Staff Member" : "Student").toUpperCase();
+    x.font = "800 26px " + FONT;
+    x.fillStyle = GOLD; x.fillRect(335, 248, Math.min(x.measureText(role).width + 36, 645), 44);
+    text(role, 353, 279, 26, NAVY, 610);
+    [[staff ? "STAFF NUMBER" : "ID NUMBER", p.number], [staff ? "DEPARTMENT" : "CLASS", p.group], ["GENDER", p.gender], staff ? ["PHONE", p.phone] : ["DATE OF BIRTH", p.birth]].forEach(([label, value], i) => {
+      const left = i % 2 ? 660 : 335, top = i < 2 ? 340 : 425;
+      text(label, left, top, 19, BLUE, 300, 700);
+      text(value || "-", left, top + 36, 31, NAVY, 300, 800);
+    });
+    if (staff && p.classled) {
+      text("CLASS TEACHER OF", 660, 510, 19, BLUE, 300, 700);
+      text(p.classled, 660, 546, 31, NAVY, 300, 800);
+    }
+    fit(holder, 335, 478, 270, 66);
+    x.fillStyle = NAVY; x.fillRect(335, 545, 270, 2);
+    text("Holder's signature", 470, 568, 17, NAVY, 270, 700, "center");
+    x.fillStyle = NAVY; x.fillRect(48, 488, 234, 50);
+    text(staff ? "STAFF ID CARD" : "STUDENT ID CARD", 165, 521, 22, "#fff", 220, 800, "center");
+    text("DISCIPLINE  •  QUALITY  •  HARDWORKING", 505, 619, 23, "#fff", 950, 700, "center");
+  } else {
+    ["This card is the property of Brilliant School.", "It is not transferable. If found, please", "return it to the school."]
+      .forEach((line, i) => text(line, 50, 220 + i * 38, 26, NAVY, 610, 700));
+    text("DATE ISSUED", 50, 360, 19, BLUE, 250, 700); text(day(p.issued), 50, 396, 31, NAVY, 250);
+    text("EXPIRY DATE", 340, 360, 19, BLUE, 250, 700); text(day(p.expiry), 340, 396, 31, NAVY, 250);
+    fit(stamp, 70, 416, 250, 120); fit(head, 220, 416, 250, 120);
+    x.fillStyle = NAVY; x.fillRect(70, 540, 400, 2);
+    text("Headteacher's signature & stamp", 270, 565, 18, NAVY, 400, 800, "center");
+    x.fillStyle = GOLD; x.fillRect(693, 195, 280, 280);
+    x.fillStyle = "#fff"; x.fillRect(701, 203, 264, 264);
+    if (qr) x.drawImage(qr, 713, 215, 240, 240);
+    text("SCAN TO VERIFY", 833, 520, 26, NAVY, 280, 900, "center");
+    text("BRILLIANT SCHOOL DIGITAL ID", 505, 619, 23, "#fff", 950, 700, "center");
+  }
+  return c;
+}
+function save(href, name) {
+  const a = document.createElement("a"); a.href = href; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+}
+
 // What anyone sees after scanning a card
 async function verify(token) {
   $("login").hidden = true; $("verify").hidden = false; say("Checking ID...");
@@ -251,54 +316,32 @@ async function verify(token) {
     const p = d.data();
     const schoolDoc = await db.collection("verify").doc("school").get();
     const school = schoolDoc.exists ? schoolDoc.data() : {};
-    const el = (parent, tag, cls, text = "") => {
-      const e = document.createElement(tag); e.className = cls; e.textContent = text; parent.append(e); return e;
-    };
-    const pic = (parent, src, alt, cls = "") => {
-      if (!src) return;
-      const img = el(parent, "img", cls); img.src = src; img.alt = alt;
-    };
-    const sign = (parent, src, label, cls) => {
-      const box = el(parent, "div", "sign " + cls); pic(box, src, label); el(box, "span", "", label);
-    };
-    const day = v => v ? v.split("-").reverse().join("/") : "-";
     const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-
-    const front = document.createElement("article"); front.className = "card";
-    pic(front, school.logo, "", "mark");
-    const top = el(front, "div", "top");
-    pic(top, school.logo, "School logo");
-    el(top, "div", "school", "BRILLIANT SCHOOL");
-    el(top, "div", "motto", "Knowledge is Power");
-    if (p.photo) pic(front, p.photo, "Holder", "face"); else el(front, "img", "face").alt = "";
-    el(front, "div", "type", (p.type || "Student").toUpperCase() + " ID");
-    el(front, "div", "name", p.name);
-    const staff = p.type === "Staff";
-    el(front, "div", "role", staff ? p.position || "Staff Member" : "Student");
-    const dl = el(front, "dl", "");
-    [[staff ? "Staff number" : "ID number", p.number], [staff ? "Department" : "Class", p.group], ["Gender", p.gender], staff ? ["Phone", p.phone] : ["Date of birth", p.birth]].forEach(([label, value]) => {
-      el(dl, "dt", "", label); el(dl, "dd", "", value || "-");
-    });
-    sign(front, p.signature, "Holder's signature", "holder");
-
-    const back = document.createElement("article"); back.className = "card";
-    el(back, "div", "strip");
-    el(back, "div", "terms", "This card is the property of Brilliant School. It is not transferable. If found, please return it to the school.");
-    el(back, "div", "dates", "Date issued: " + day(p.issued) + "\nExpiry date: " + day(p.expiry));
-    pic(back, school.logo, "", "mark");
-    const head = el(back, "div", "sign head");
-    pic(head, school.stamp, "School stamp", "seal");
-    pic(head, school.headSign, "Headteacher's signature", "sig");
-    el(head, "span", "", "Headteacher's signature & stamp");
-    const holder = document.createElement("div");
-    drawQR(holder, { verifytoken: token, admissionnumber: p.number });
-    back.append(holder.querySelector("img"));
-    el(back, "div", "scan", "SCAN TO VERIFY");
+    if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
+    const temp = document.createElement("div");
+    new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+    const qr = temp.querySelector("canvas");
+    const front = await drawCard("front", p, school, qr), back = await drawCard("back", p, school, qr);
+    front.className = back.className = "side";
 
     const status = document.createElement("p"); status.className = "big";
     status.textContent = !p.active ? "❌ ID NOT ACTIVE" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ VALID ID";
-    const print = button("Print / Save as PDF", () => window.print()); print.className = "noprint";
-    $("verify").replaceChildren(status, front, back, print); say("");
+    const file = (p.number || "id").replace(/[^a-z0-9]+/gi, "-") + "-card";
+    const image = button("⬇ Save ID card (image)", () => {
+      const all = document.createElement("canvas"); all.width = 1011; all.height = 1306;
+      const x = all.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 1011, 1306);
+      x.drawImage(front, 0, 0); x.drawImage(back, 0, 668);
+      save(all.toDataURL("image/png"), file + ".png");
+    });
+    const pdf = button("⬇ Save as PDF (for printing)", () => {
+      if (!window.jspdf) return say("Couldn't load the PDF tool. Reload and try again.");
+      const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: [85.6, 54] });
+      doc.addImage(front.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 85.6, 54);
+      doc.addPage([85.6, 54], "landscape");
+      doc.addImage(back.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 85.6, 54);
+      doc.save(file + ".pdf");
+    });
+    $("verify").replaceChildren(status, front, back, image, pdf); say("");
   } catch (e) { say("Couldn't check this ID. Check your internet and reload."); }
 }
 
