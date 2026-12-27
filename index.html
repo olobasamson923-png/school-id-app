@@ -41,7 +41,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <summary>Add a student or staff</summary>
     <select id="cardType"><option>Student</option><option>Staff</option></select>
     <input id="studentName" placeholder="Full name">
-    <input id="admissionNumber" placeholder="Admission or staff number">
+    <input id="admissionNumber" placeholder="ID number (leave blank to create automatically)">
     <input id="class" placeholder="Class or department">
     <select id="gender"><option value="">Gender</option><option>Male</option><option>Female</option></select>
     <input id="dateOfBirth" placeholder="Date of birth (DD/MM/YYYY)">
@@ -119,7 +119,7 @@ function show() {
       i2.onchange = () => run(() => publish(s, { classled: i2.value.trim() }));
       l2.append(i2); l.after(l2);
     }
-    card.append(extra, label,
+    card.append(editForm(s), extra, label,
       button(s.verifytoken ? "Show QR code" : "Create QR code", () => run(async () => {
         if (!s.verifytoken) await publish(s);
         const fresh = students.find(x => x.ref.id === s.ref.id);
@@ -142,7 +142,7 @@ function show() {
 async function load() {
   const snap = await db.collection("STUDENTS").get();
   students = snap.docs.map(d => {
-    const s = { studentname: "", admissionnumber: "", ref: d.ref };
+    const s = { studentname: "", admissionnumber: "", ref: d.ref, raw: d.data() };
     for (const [k, v] of Object.entries(d.data())) s[clean(k)] = String(v);
     return s;
   });
@@ -178,6 +178,41 @@ async function fit(file) {
   const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
   x.drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.8);
+}
+// Next free number, e.g. STU-2026-001 for students and STF-2026-001 for staff
+function nextCode(type) {
+  const start = (type === "Staff" ? "STF-" : "STU-") + new Date().getFullYear() + "-";
+  const used = students.filter(s => s.admissionnumber.startsWith(start)).map(s => parseInt(s.admissionnumber.slice(start.length), 10) || 0);
+  return start + String(Math.max(0, ...used) + 1).padStart(3, "0");
+}
+function editForm(s) {
+  const box = document.createElement("details"), title = document.createElement("summary");
+  title.textContent = "✏️ Edit information"; box.append(title);
+  const inputs = {};
+  FIELDS.forEach(([key, text]) => {
+    const l = document.createElement("label"); l.textContent = text;
+    const i = document.createElement(key === "cardType" || key === "gender" ? "select" : "input");
+    if (i.tagName === "SELECT") (key === "gender" ? ["", "Male", "Female"] : ["Student", "Staff"]).forEach(v => i.add(new Option(v || "Gender", v)));
+    i.value = s[clean(key)] || (key === "cardType" ? "Student" : "");
+    inputs[key] = i; l.append(i); box.append(l);
+  });
+  box.append(
+    button("Generate new ID number", () => inputs.admissionNumber.value = nextCode(inputs.cardType.value)),
+    button("Save changes", () => run(async () => {
+      const values = {};
+      FIELDS.forEach(([k]) => values[k] = inputs[k].value.trim());
+      if (!values.studentName) return say("Enter the name.");
+      values.admissionNumber ||= nextCode(values.cardType);
+      if (students.some(o => o.ref.id !== s.ref.id && o.admissionnumber === values.admissionNumber)) return say("That ID number is already used.");
+      // Drop old spellings of the same fields so they can't override the new values
+      const names = FIELDS.map(([k]) => clean(k));
+      const data = Object.fromEntries(Object.entries(s.raw).filter(([k]) => !names.includes(clean(k))));
+      await s.ref.set({ ...data, ...values });
+      await load();
+      await publish(students.find(x => x.ref.id === s.ref.id));
+      say("Saved.");
+    })));
+  return box;
 }
 // Saves the private record and the small public one that the QR code shows
 async function publish(s, changes = {}) {
@@ -374,14 +409,17 @@ $("schoolBtn").onclick = () => run(async () => {
 $("addBtn").onclick = async () => {
   const data = {};
   FIELDS.forEach(([k]) => data[k] = $(k).value.trim());
-  if (!data.studentName || !data.admissionNumber) return say("Enter the name and ID number.");
+  if (!data.studentName) return say("Enter the name.");
   $("addBtn").disabled = true;
   try {
+    await load();
+    data.admissionNumber ||= nextCode(data.cardType);
+    if (students.some(o => o.admissionnumber === data.admissionNumber)) throw new Error("that ID number is already used.");
     data.photo = await shrink($("photo").files[0]);
     await db.collection("STUDENTS").add(data);
     $("photo").value = "";
     FIELDS.forEach(([k]) => { if (k !== "cardType") $(k).value = ""; });
-    await load(); say("Added.");
+    await load(); say("Added. ID number: " + data.admissionNumber);
   } catch (e) { say("Couldn't add record: " + e.message); }
   $("addBtn").disabled = false;
 };
