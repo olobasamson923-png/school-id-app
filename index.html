@@ -40,7 +40,9 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
   <details>
     <summary>Add a student or staff</summary>
     <select id="cardType"><option value="Student">STUDENT</option><option value="Staff">STAFF</option></select>
-    <input id="studentName" placeholder="Full name">
+    <input id="surname" placeholder="Surname">
+    <input id="givenName" placeholder="Given name">
+    <input id="otherName" placeholder="Other name (if any)">
     <input id="admissionNumber" placeholder="ID number (leave blank to create automatically)">
     <input id="class" placeholder="Class or department">
     <select id="gender"><option value="">Gender</option><option>MALE</option><option>FEMALE</option></select>
@@ -80,7 +82,7 @@ firebase.initializeApp({
   appId: "1:579224697040:web:e7a430d732bf33a438c6d5"
 });
 const auth = firebase.auth(), db = firebase.firestore();
-const FIELDS = [["studentName","Name"],["cardType","Type"],["admissionNumber","ID number"],["class","Class / dept"],["gender","Gender"],["dateOfBirth","Date of birth"],["studentPhone","Phone"]];
+const FIELDS = [["surname","Surname"],["givenName","Given name"],["otherName","Other name"],["cardType","Type"],["admissionNumber","ID number"],["class","Class / dept"],["gender","Gender"],["dateOfBirth","Date of birth"],["studentPhone","Phone"]];
 // Matches old names like "Admission number" or "Studentname" too
 const clean = k => k.toLowerCase().replace(/[^a-z]/g, "");
 let students = [];
@@ -92,9 +94,17 @@ function sectionOf(group = "") {
   return m ? (m[1] <= 3 ? "LOWER PRIMARY" : "UPPER PRIMARY") : "";
 }
 const personSection = s => sectionOf(s.cardtype === "Staff" ? s.classled : s["class"]);
-// First name written in capitals, the other names with only the first letter capital
-const formatName = v => String(v || "").trim().split(/\s+/).map((w, i) =>
-  i ? w.toLowerCase().replace(/(^|[-(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : w.toUpperCase()).join(" ");
+const titleCase = v => v.toLowerCase().replace(/(^|[\s\-(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+// Surname in capitals, given name with a first capital, other name exactly as typed
+function nameParts(surname, given, other, full) {
+  if (!surname && !given && !other) {
+    const w = String(full || "").trim().split(/\s+/);
+    [surname, given, other] = [w[0], w[1] || "", w.slice(2).join(" ")];
+  }
+  return [(surname || "").trim().toUpperCase(), titleCase((given || "").trim()), (other || "").trim()];
+}
+const partsOf = s => nameParts(s.surname, s.givenname, s.othername, s.studentname);
+const fullName = v => nameParts(v.surname, v.givenName, v.otherName).filter(Boolean).join(" ");
 const splitPhones = v => String(v || "").split(/[\/,;]+/).map(n => n.trim()).filter(Boolean);
 // Up to 3 phone boxes; saved together as "number / number"
 function phoneList(value) {
@@ -117,9 +127,9 @@ function show() {
     && (!$("section").value || personSection(s) === $("section").value));
   $("list").replaceChildren(...found.map(s => {
     const card = document.createElement("article"); card.className = "id";
-    const h = document.createElement("h2"); h.textContent = formatName(s.studentname) || "No name";
+    const h = document.createElement("h2"); h.textContent = partsOf(s).filter(Boolean).join(" ") || "No name";
     const dl = document.createElement("dl");
-    FIELDS.slice(1).forEach(([key, label]) => {
+    FIELDS.slice(3).forEach(([key, label]) => {
       const dt = document.createElement("dt"), dd = document.createElement("dd");
       dt.textContent = label; dd.textContent = (key === "gender" || key === "cardType" ? (s[clean(key)] || "").toUpperCase() : s[clean(key)]) || "-"; dl.append(dt, dd);
     });
@@ -210,6 +220,8 @@ function editForm(s) {
     if (i.tagName === "SELECT") (key === "gender" ? ["", "MALE", "FEMALE"] : ["Student", "Staff"]).forEach(v => i.add(new Option(v ? v.toUpperCase() : "Gender", v)));
     i.value = key === "gender" ? (s.gender || "").toUpperCase() : s[clean(key)] || (key === "cardType" ? "Student" : "");
     if (key === "studentPhone") { const phones = phoneList(s.studentphone); inputs[key] = phones; box.append("Phone numbers", phones); return; }
+    const part = ["surname", "givenName", "otherName"].indexOf(key);
+    if (part > -1) i.value = partsOf(s)[part];
     inputs[key] = i; l.append(i); box.append(l);
   });
   const field = (text, type, value = "") => {
@@ -235,11 +247,12 @@ function editForm(s) {
       const changes = { position: position.value.trim(), classled: classled.value.trim(), issued: issued.value, expiry: expiry.value };
       if (photo.files[0]) changes.photo = await shrink(photo.files[0]);
       if (signature.files[0]) changes.signature = await fit(signature.files[0]);
-      if (!values.studentName) return say("Enter the name.");
+      if (!values.surname) return say("Enter the surname.");
+      values.studentName = fullName(values);
       values.admissionNumber ||= nextCode(values.cardType);
       if (students.some(o => o.ref.id !== s.ref.id && o.admissionnumber === values.admissionNumber)) return say("That ID number is already used.");
       // Drop old spellings of the same fields so they can't override the new values
-      const names = FIELDS.map(([k]) => clean(k));
+      const names = ["studentname", ...FIELDS.map(([k]) => clean(k))];
       const data = Object.fromEntries(Object.entries(s.raw).filter(([k]) => !names.includes(clean(k))));
       await s.ref.set({ ...data, ...values });
       await load();
@@ -258,7 +271,7 @@ async function publish(s, changes = {}) {
   ["issued", "expiry", "signature", "position", "classled"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
   batch.update(s.ref, { verifyToken: token, photo, active, ...extra });
   batch.set(db.collection("verify").doc(token), {
-    name: s.studentname, type: s.cardtype || "Student", group: s["class"] || "", photo, active,
+    name: s.studentname, surname: s.surname || "", given: s.givenname || "", other: s.othername || "", type: s.cardtype || "Student", group: s["class"] || "", photo, active,
     number: s.admissionnumber || "", gender: s.gender || "", birth: s.cardtype === "Staff" ? "" : s.dateofbirth || "",
     phone: s.cardtype === "Staff" ? s.studentphone || "" : "", ...extra
   });
@@ -351,7 +364,11 @@ async function drawCard(side, p, school, qr) {
       const r = Math.max(236 / photo.width, 236 / photo.height);
       x.drawImage(photo, 165 - photo.width * r / 2, 335 - photo.height * r / 2, photo.width * r, photo.height * r); x.restore();
     } else text("PHOTO", 165, 345, 26, "#7a89a8", 200, 800, "center");
-    text(formatName(p.name), 335, 228, 46, NAVY, 645, 900);
+    nameParts(p.surname, p.given, p.other, p.name).forEach((value, i) => {
+      const left = [335, 575, 800][i], width = [225, 210, 185][i];
+      text(["SURNAME", "GIVEN NAME", "OTHER NAME"][i], left, 193, 17, BLUE, width, 700);
+      text(value || "-", left, 232, 34, NAVY, width, 900);
+    });
     const role = (staff ? p.position || "Staff Member" : "Student").toUpperCase();
     x.font = "800 26px " + FONT;
     x.fillStyle = metal(335, 980); x.fillRect(335, 248, Math.min(x.measureText(role).width + 36, 645), 44);
@@ -481,7 +498,8 @@ $("schoolBtn").onclick = () => run(async () => {
 $("addBtn").onclick = async () => {
   const data = {};
   FIELDS.forEach(([k]) => data[k] = k === "studentPhone" ? addPhones.read() : $(k).value.trim());
-  if (!data.studentName) return say("Enter the name.");
+  if (!data.surname) return say("Enter the surname.");
+  data.studentName = fullName(data);
   $("addBtn").disabled = true;
   try {
     await load();
