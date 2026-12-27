@@ -99,6 +99,13 @@ function show() {
       })),
       button(s.active === "false" ? "Reactivate ID" : "Deactivate ID", () => run(() => publish(s, { active: s.active === "false" }))),
       qr);
+    label.after(...(s.photo ? [button("Remove photo", () => {
+      if (confirm("Remove this photo?")) run(() => publish(s, { photo: "" }));
+    })] : []), button("View ID card", () => run(async () => {
+      if (!s.verifytoken) await publish(s);
+      const fresh = students.find(x => x.ref.id === s.ref.id);
+      location.href = "?v=" + fresh.verifytoken;
+    })));
     qr.id = "qr-" + s.ref.id; return card;
   }));
   if (!found.length) $("list").textContent = students.length ? "No match found." : "No records yet. Add one above.";
