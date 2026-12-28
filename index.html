@@ -456,7 +456,7 @@ async function drawCard(side, p, school, qr) {
     x.fillStyle = "#fff"; x.fillRect(701, 203, 264, 264);
     if (qr) x.drawImage(qr, 713, 215, 240, 240);
     text("SCAN TO VERIFY", 833, 520, 26, NAVY, 280, 900, "center");
-    text(title.toUpperCase() + " DIGITAL ID", 505, 619, 23, "#fff", 950, 700, "center");
+    text(title.toUpperCase() + " DIGITAL CARD", 505, 619, 23, "#fff", 950, 700, "center");
   }
   return c;
 }
@@ -557,24 +557,24 @@ async function drawCert(s, level, year) {
     });
     x.beginPath(); x.arc(38, 38, 16, 0, 7); x.fillStyle = color; x.fill(); x.stroke(); x.restore();
   });
-  image(logo, mid, 250, 220, 220);
-  text(schoolName(s.school).toUpperCase(), mid, 445, 86, INK, "bold", 1350);
-  text(school.name ? school.motto || "" : MOTTO, mid, 505, 40, GOLD2, "italic");
-  text("Certificate of Completion", mid, 640, 112, color, "italic bold");
-  line(mid, 675, 800);
-  text("This is to certify that", mid, 755, 44, INK, "italic");
-  text(partsOf(s).filter(Boolean).join(" "), mid, 870, 100, INK, "bold", 1700);
+  image(logo, 350, 360, 280, 280);
+  text(schoolName(s.school).toUpperCase(), mid, 330, 86, INK, "bold", 1300);
+  text(school.name ? school.motto || "" : MOTTO, mid, 395, 40, GOLD2, "italic");
+  text("Certificate of Completion", mid, 560, 112, color, "italic bold");
+  line(mid, 595, 800);
+  text("This is to certify that", mid, 710, 44, INK, "italic");
+  text(partsOf(s).filter(Boolean).join(" "), mid, 870, 100, INK, "bold", 1600);
   line(mid, 900, 1300);
   text("Registration No: " + s.admissionnumber, mid, 960, 40);
   text("has successfully completed", mid, 1045, 44, INK, "italic");
   text(label.toUpperCase(), mid, 1135, 78, color, "bold");
   text("in the Academic Year " + year, mid, 1205, 42);
-  // photo (left) and QR code (right)
-  x.fillStyle = "#fff"; x.fillRect(200, 205, 300, 355); x.fillRect(1839, 205, 300, 300);
-  if (photo) x.drawImage(photo, 200, 205, 300, 355); else text("PHOTO", 350, 395, 40, "#888");
-  x.lineWidth = 8; x.strokeStyle = GOLD2; x.strokeRect(200, 205, 300, 355); x.strokeRect(1839, 205, 300, 300);
-  x.drawImage(qr, 1857, 223, 264, 264);
-  text("Scan to verify student", 1989, 550, 30, INK, "italic", 300);
+  // photo (right) with QR code below it
+  x.fillStyle = "#fff"; x.fillRect(1839, 205, 300, 355); x.fillRect(1889, 580, 200, 200);
+  if (photo) x.drawImage(photo, 1839, 205, 300, 355); else text("PHOTO", 1989, 395, 40, "#888");
+  x.lineWidth = 8; x.strokeStyle = GOLD2; x.strokeRect(1839, 205, 300, 355); x.strokeRect(1889, 580, 200, 200);
+  x.drawImage(qr, 1901, 592, 176, 176);
+  text("Scan to verify student", 1989, 815, 28, INK, "italic", 300);
   // seal
   for (let i = 0; i < 40; i++) { x.fillStyle = GOLD2; x.beginPath(); x.arc(mid + 108 * Math.cos(i * Math.PI / 20), 1365 + 108 * Math.sin(i * Math.PI / 20), 13, 0, 7); x.fill(); }
   x.beginPath(); x.arc(mid, 1365, 110, 0, 7); x.fill();
