@@ -77,6 +77,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
   <input id="search" placeholder="Search by name or admission number">
   <select id="section"><option value="">All sections</option><option value="NURSERY SECTION">NURSERY SECTION</option><option value="LOWER PRIMARY">LOWER PRIMARY (P1 to P3)</option><option value="UPPER PRIMARY">UPPER PRIMARY (P4 to P7)</option></select>
   <div id="list"></div>
+  <button id="attendanceBtn">Download today's staff attendance</button>
   <button id="logoutBtn">Log out</button>
 </section>
 </main>
@@ -94,7 +95,7 @@ const VALUES = "DISCIPLINE  •  QUALITY  •  HARDWORKING";
 const $ = id => document.getElementById(id);
 document.title = document.querySelector("header h1").textContent = SCHOOL_NAME + " Digital ID";
 const say = text => $("msg").textContent = text;
-if (!window.firebase) { say("Couldn't load Firebase. Check your internet and reload."); }
+if (!window.firebase) { say("Couldn't load Firebase. Check your internet and reload."); throw new Error("Firebase not loaded"); }
 firebase.initializeApp({
   apiKey: "AIzaSyCDa6Ks6yvZkd4tLkbaYvpBGOmmlwLavJc",
   authDomain: "brilliant-school-digital-id.firebaseapp.com",
@@ -282,6 +283,9 @@ function editForm(s) {
   const classled = field("Class teacher of (staff only, e.g. P4 Light)", "text", s.classled);
   position.maxLength = 40; classled.maxLength = 30;
   const issued = field("Date issued", "date", s.issued), expiry = field("Expiry date", "date", s.expiry);
+  const emergency = field("Emergency contact (optional, visible to anyone who scans)", "text", s.emergency);
+  const blood = field("Blood group (only with consent, visible to anyone who scans)", "text", s.blood);
+  emergency.maxLength = 40; blood.maxLength = 3;
   const photo = field("Add or change photo", "file"), signature = field("Holder's signature", "file");
   if (s.photo) box.append(button("Remove photo", () => {
     if (confirm("Remove this photo?")) run(() => publish(s, { photo: "" }));
@@ -292,7 +296,7 @@ function editForm(s) {
     button("Save changes", () => run(async () => {
       const values = {};
       FIELDS.forEach(([k]) => values[k] = k === "studentPhone" || k === "class" ? inputs[k].read() : inputs[k].value.trim());
-      const changes = { position: position.value.trim(), classled: classled.value.trim(), issued: issued.value, expiry: expiry.value };
+      const changes = { position: position.value.trim(), classled: classled.value.trim(), issued: issued.value, expiry: expiry.value, emergency: emergency.value.trim(), blood: blood.value.trim().toUpperCase() };
       if (photo.files[0]) changes.photo = await shrink(photo.files[0]);
       if (signature.files[0]) changes.signature = await fit(signature.files[0]);
       if (!values.surname) return say("Enter the surname.");
@@ -316,7 +320,7 @@ async function publish(s, changes = {}) {
   const active = changes.active ?? s.active !== "false";
   const batch = db.batch();
   const extra = {};
-  ["issued", "expiry", "signature", "position", "classled"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
+  ["issued", "expiry", "signature", "position", "classled", "emergency", "blood"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
   batch.update(s.ref, { verifyToken: token, photo, active, ...extra });
   batch.set(db.collection("verify").doc(token), {
     name: s.studentname, surname: s.surname || "", given: s.givenname || "", other: s.othername || "", type: s.cardtype || "Student", group: s["class"] || "", school: s.school || "", photo, active,
@@ -386,6 +390,17 @@ async function drawCard(side, p, school, qr) {
   for (let r = 40; r < 700; r += 14) { x.beginPath(); x.arc(1011, 638, r, 0, 7); x.stroke(); }
   x.save(); x.globalAlpha = .07; fit(logo, 370, 210, 330, 330); x.restore();
 
+  // wavy lines unique to this ID number
+  let seed = [...String(p.number || p.name)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  x.strokeStyle = "#1f459226"; x.lineWidth = 1;
+  for (let n = 0; n < 9; n++) {
+    const y = 180 + rand() * 370, a = 8 + rand() * 30, f = .008 + rand() * .025, shift = rand() * 7;
+    x.beginPath();
+    for (let i = 0; i <= 1011; i += 6) x.lineTo(i, y + a * Math.sin(i * f + shift));
+    x.stroke();
+  }
+
   // header
   x.fillStyle = blend(0, 0, 1011, 150, "#071230", "#14295c", "#2a5ab8"); x.fillRect(0, 0, 1011, 150);
   x.save(); x.beginPath(); x.rect(0, 0, 1011, 150); x.clip();
@@ -405,7 +420,15 @@ async function drawCard(side, p, school, qr) {
   x.fillStyle = blend(0, 582, 1011, 638, "#071230", "#1f4592", "#071230"); x.fillRect(0, 582, 1011, 56);
   x.fillStyle = metal(0, 1011); x.fillRect(0, 576, 1011, 6);
 
+  // microtext on the gold lines
+  const micro = (top, size) => {
+    x.font = "700 " + size + "px " + FONT; x.fillStyle = NAVY; x.textAlign = "left";
+    x.fillText((title.toUpperCase() + " • ").repeat(60), 0, top);
+  };
+  micro(158, 7); micro(581, 5);
+
   if (side === "front") {
+    if (photo) { x.save(); x.globalAlpha = .16; x.drawImage(photo, 866, 268, 115, 136); x.restore(); }
     x.save(); x.shadowColor = "#0b1a3a55"; x.shadowBlur = 22; x.shadowOffsetY = 8;
     circle(165, 335, 132, blend(40, 210, 290, 460, "#ffe58a", "#f2b705", "#c48a00")); x.restore(); circle(165, 335, 123, "#fff"); circle(165, 335, 118, "#dde4f0");
     if (photo) {
@@ -448,6 +471,9 @@ async function drawCard(side, p, school, qr) {
       .forEach((line, i) => text(line, 50, 220 + i * 38, 26, NAVY, 610, 700));
     text("DATE ISSUED", 50, 360, 19, BLUE, 250, 700); text(day(p.issued), 50, 396, 31, NAVY, 250);
     text("EXPIRY DATE", 340, 360, 19, BLUE, 250, 700); text(day(p.expiry), 340, 396, 31, NAVY, 250);
+    const sos = [p.emergency && "Emergency: " + p.emergency, p.blood && "Blood group: " + p.blood].filter(Boolean).join("   ");
+    if (sos) text(sos, 50, 325, 21, NAVY, 610, 800);
+    if (p.code) text(p.code, 833, 558, 25, NAVY, 280, 900, "center");
     fit(stamp, 70, 416, 250, 120); fit(head, 220, 416, 250, 120);
     x.fillStyle = NAVY; x.fillRect(70, 540, 400, 2);
     text("Headteacher's signature & stamp", 270, 565, 18, NAVY, 400, 800, "center");
@@ -460,6 +486,8 @@ async function drawCard(side, p, school, qr) {
   }
   return c;
 }
+// Printed code, taken from the card's random token
+const cardCode = (token, title) => title.split(/\s+/).map(w => w[0]).join("").toUpperCase() + "-" + token.slice(0, 4).toUpperCase() + "-" + token.slice(4, 8).toUpperCase();
 function save(href, name) {
   const a = document.createElement("a"); a.href = href; a.download = name;
   document.body.append(a); a.click(); a.remove();
@@ -477,6 +505,7 @@ async function verify(token) {
     document.title = document.querySelector("header h1").textContent = (school.name || SCHOOL_NAME) + " Digital ID";
     const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
+    p.code = cardCode(token, school.name || SCHOOL_NAME);
     const temp = document.createElement("div");
     new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
     const qr = temp.querySelector("canvas");
@@ -484,7 +513,7 @@ async function verify(token) {
     front.className = back.className = "side";
 
     const status = document.createElement("p"); status.className = "big";
-    status.textContent = !p.active ? "❌ ID NOT ACTIVE" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ VALID ID";
+    status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ VALID ID";
     const file = (p.number || "id").replace(/[^a-z0-9]+/gi, "-") + "-card";
     const image = button("⬇ Save ID card (image)", () => {
       const all = document.createElement("canvas"); all.width = 1011; all.height = 1306;
@@ -500,13 +529,19 @@ async function verify(token) {
       doc.addImage(back.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 85.6, 54);
       doc.save(file + ".pdf");
     });
-    $("verify").replaceChildren(status, front, back, image, pdf); say("");
+    const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
+    $("verify").replaceChildren(status, code, front, back, image, pdf); say("");
     // Only a logged-in admin sees the edit button
     const stop = auth.onAuthStateChanged(async user => {
       if (!user) return;
       stop();
       try {
-        if ((await db.collection("admins").doc(user.uid).get()).exists)
+        if (!(await db.collection("admins").doc(user.uid).get()).exists) return;
+        if (p.type === "Staff" && p.active && !(p.expiry && p.expiry < today))
+          ["Sign in", "Sign out"].forEach(action => $("verify").append(button(action, () => run(async () => {
+            await db.collection("attendance").add({ token, number: p.number, name: p.name, action, at: firebase.firestore.FieldValue.serverTimestamp() });
+            say(p.name + ": " + action.toLowerCase() + " recorded at " + new Date().toLocaleTimeString());
+          }))));
           $("verify").append(button("✏️ Edit this information", () => location.href = "?edit=" + token));
       } catch (e) {}
     });
@@ -647,6 +682,14 @@ $("loginBtn").onclick = async () => {
   catch (e) { say("Login failed: " + e.message); }
 };
 $("logoutBtn").onclick = async () => { await auth.signOut(); students = []; $("list").replaceChildren(); $("password").value = ""; say(""); };
+$("attendanceBtn").onclick = () => run(async () => {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const snap = await db.collection("attendance").where("at", ">=", start).orderBy("at").get();
+  if (snap.empty) return say("No sign-ins recorded today.");
+  const cell = v => '"' + String(v || "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const rows = snap.docs.map(d => d.data()).map(r => [r.number, r.name, r.action, r.at.toDate().toLocaleString()].map(cell).join(","));
+  save(URL.createObjectURL(new Blob([["ID number,Name,Action,Time", ...rows].join("\n")], { type: "text/csv" })), "attendance.csv");
+});
 $("search").oninput = show;
 $("section").onchange = show;
 let addPhones = phoneList("");
