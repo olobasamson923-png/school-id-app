@@ -215,6 +215,7 @@ async function load() {
     for (const [k, v] of Object.entries(d.data())) s[clean(k)] = String(v);
     return s;
   });
+  students.sort((a, b) => a.studentname.localeCompare(b.studentname));
   show();
 }
 
@@ -530,14 +531,13 @@ async function verify(token) {
       doc.save(file + ".pdf");
     });
     const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
-    $("verify").replaceChildren(status, code, front, back); say("");
+    $("verify").replaceChildren(status, code, front, back, image, pdf); say("");
     // Only a logged-in admin sees the edit button
     const stop = auth.onAuthStateChanged(async user => {
       if (!user) return;
       stop();
       try {
         if (!(await db.collection("admins").doc(user.uid).get()).exists) return;
-        $("verify").append(image, pdf);
         if (p.type === "Staff" && p.active && !(p.expiry && p.expiry < today))
           ["Sign in", "Sign out"].forEach(action => $("verify").append(button(action, () => run(async () => {
             await db.collection("attendance").add({ token, number: p.number, name: p.name, action, at: firebase.firestore.FieldValue.serverTimestamp() });
@@ -736,7 +736,8 @@ $("addBtn").onclick = async () => {
     FIELDS.forEach(([k]) => { if (!["cardType", "studentPhone", "class", "school"].includes(k)) $(k).value = ""; });
     addPhones = phoneList(""); $("studentPhone").replaceChildren(addPhones);
     addDepts = deptList("", $("cardType")); $("class").replaceChildren(addDepts);
-    await load(); say("Added. ID number: " + data.admissionNumber);
+    $("search").value = data.admissionNumber; $("section").value = "";
+    await load(); say("Added. ID number: " + data.admissionNumber + ". Clear the search box to see everyone.");
   } catch (e) { say("Couldn't add record: " + e.message); }
   $("addBtn").disabled = false;
   busy("");
