@@ -530,13 +530,14 @@ async function verify(token) {
       doc.save(file + ".pdf");
     });
     const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
-    $("verify").replaceChildren(status, code, front, back, image, pdf); say("");
+    $("verify").replaceChildren(status, code, front, back); say("");
     // Only a logged-in admin sees the edit button
     const stop = auth.onAuthStateChanged(async user => {
       if (!user) return;
       stop();
       try {
         if (!(await db.collection("admins").doc(user.uid).get()).exists) return;
+        $("verify").append(image, pdf);
         if (p.type === "Staff" && p.active && !(p.expiry && p.expiry < today))
           ["Sign in", "Sign out"].forEach(action => $("verify").append(button(action, () => run(async () => {
             await db.collection("attendance").add({ token, number: p.number, name: p.name, action, at: firebase.firestore.FieldValue.serverTimestamp() });
