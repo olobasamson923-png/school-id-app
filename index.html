@@ -92,6 +92,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 const SCHOOL_NAME = "BRILLIANT SCHOOL";
 const COMPANY = "ZENTIQ-DIGITAL SYSTEMS LTD"; // shown on the small security lines
 const MOTTO = "Knowledge is Power";
+const SCHOOL_PHONE = "+250788888998";
 const VALUES = "DISCIPLINE  •  QUALITY  •  HARDWORKING";
 // ============================================
 const $ = id => document.getElementById(id);
@@ -417,7 +418,7 @@ async function drawCard(side, p, school, qr) {
   circle(95, 80, 62, "#fff");
   x.save(); x.beginPath(); x.arc(95, 80, 58, 0, 7); x.clip(); fit(logo, 41, 26, 108, 108); x.restore();
   text(title.toUpperCase(), 180, 82, 60, "#fff", 800, 900);
-  text(motto, 182, 124, 28, GOLD, 800, 700);
+  text([motto, school.name ? "" : "Tel: " + SCHOOL_PHONE].filter(Boolean).join("  •  "), 182, 124, 28, GOLD, 800, 700);
 
   // footer
   x.fillStyle = blend(0, 582, 1011, 638, "#071230", "#1f4592", "#071230"); x.fillRect(0, 582, 1011, 56);
