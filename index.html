@@ -78,6 +78,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
   <select id="section"><option value="">All sections</option><option value="NURSERY SECTION">NURSERY SECTION</option><option value="LOWER PRIMARY">LOWER PRIMARY (P1 to P3)</option><option value="UPPER PRIMARY">UPPER PRIMARY (P4 to P7)</option></select>
   <div id="list"></div>
   <button id="attendanceBtn">Download today's staff attendance</button>
+  <button id="scansBtn">Download card scan history</button>
   <button id="logoutBtn">Log out</button>
 </section>
 </main>
@@ -253,11 +254,11 @@ async function fit(file) {
   x.drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.8);
 }
-// Next free number, e.g. STU-2026-001 for students and STF-2026-001 for staff
-function nextCode(type) {
-  const start = (type === "Staff" ? "STF-" : "STU-") + new Date().getFullYear() + "-";
-  const used = students.filter(s => s.admissionnumber.startsWith(start)).map(s => parseInt(s.admissionnumber.slice(start.length), 10) || 0);
-  return start + String(Math.max(0, ...used) + 1).padStart(3, "0");
+// One shared sequence for students and staff, in the order they are added: BS001-2026, BS002-2026...
+function nextCode() {
+  const year = new Date().getFullYear();
+  const used = students.map(s => Number((s.admissionnumber.trim().match(new RegExp("^BS(\\d+)-" + year + "$", "i")) || [])[1] || 0));
+  return "BS" + String(Math.max(0, ...used) + 1).padStart(3, "0") + "-" + year;
 }
 function editForm(s) {
   const box = document.createElement("details"), title = document.createElement("summary");
@@ -517,6 +518,8 @@ async function verify(token) {
     const d = await db.collection("verify").doc(token).get({ source: "server" });
     if (!d.exists) return say("NOT FOUND: this is not a valid school ID.");
     const p = d.data();
+    // Scan history: saves which card was scanned and when
+    db.collection("scans").add({ token, at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {});
     const found = await schoolDoc(p.school).get();
     const school = found.exists ? found.data() : {};
     document.title = document.querySelector("header h1").textContent = school.name || SCHOOL_NAME;
@@ -699,6 +702,17 @@ $("loginBtn").onclick = async () => {
   catch (e) { say("Login failed: " + e.message); }
 };
 $("logoutBtn").onclick = async () => { await auth.signOut(); students = []; $("list").replaceChildren(); $("password").value = ""; say(""); };
+$("scansBtn").onclick = () => run(async () => {
+  await load();
+  const snap = await db.collection("scans").orderBy("at", "desc").limit(1000).get();
+  if (snap.empty) return say("No scans recorded yet.");
+  const cell = v => '"' + String(v || "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const rows = snap.docs.map(d => {
+    const { token, at } = d.data(), s = students.find(o => o.verifytoken === token) || {};
+    return [s.admissionnumber, s.studentname, at.toDate().toLocaleString()].map(cell).join(",");
+  });
+  save(URL.createObjectURL(new Blob([["ID number,Name,Scanned at", ...rows].join("\n")], { type: "text/csv" })), "scan-history.csv");
+});
 $("attendanceBtn").onclick = () => run(async () => {
   const start = new Date(); start.setHours(0, 0, 0, 0);
   const snap = await db.collection("attendance").where("at", ">=", start).orderBy("at").get();
