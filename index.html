@@ -431,7 +431,10 @@ async function drawCard(side, p, school, qr) {
   micro(158, 7); micro(581, 5);
 
   if (side === "front") {
-    if (photo) { x.save(); x.globalAlpha = .16; x.drawImage(photo, 866, 268, 115, 136); x.restore(); }
+    if (photo) { x.save(); x.globalAlpha = .16; x.drawImage(photo, 866, 268, 115, 136); x.restore();
+      // sharp gold outline, matching the big photo
+      x.lineWidth = 6; x.strokeStyle = blend(860, 262, 987, 410, "#ffe58a", "#f2b705", "#c48a00"); x.strokeRect(861, 263, 125, 146);
+      x.lineWidth = 2; x.strokeStyle = "#dde4f0"; x.strokeRect(865, 267, 117, 138); }
     x.save(); x.shadowColor = "#0b1a3a55"; x.shadowBlur = 22; x.shadowOffsetY = 8;
     circle(165, 335, 132, blend(40, 210, 290, 460, "#ffe58a", "#f2b705", "#c48a00")); x.restore(); circle(165, 335, 123, "#fff"); circle(165, 335, 118, "#dde4f0");
     if (photo) {
