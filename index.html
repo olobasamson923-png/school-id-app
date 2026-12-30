@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap">
-<title>ZENTIQ-DIGITAL SYSTEMS LTD</title>
+<title>BRILLIANT SCHOOL</title>
 <style>
 :root{--ink:#14284b;--paper:#eef2f8;--card:#fff;--gold:#f2b705;--line:#c9d3e3}
 *{box-sizing:border-box}
@@ -31,7 +31,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 </style>
 </head>
 <body>
-<header><h1>ZENTIQ-DIGITAL SYSTEMS LTD</h1></header>
+<header><h1>BRILLIANT SCHOOL</h1></header>
 <main>
 <div id="busy" role="status" hidden><i></i><span id="busyText"></span></div>
 <p id="msg" role="status"></p>
@@ -88,7 +88,8 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 // ===== CHANGE ONLY THE SCHOOL NAME HERE =====
-const SCHOOL_NAME = "ZENTIQ-DIGITAL SYSTEMS LTD";
+const SCHOOL_NAME = "BRILLIANT SCHOOL";
+const COMPANY = "ZENTIQ-DIGITAL SYSTEMS LTD"; // shown on the small security lines
 const MOTTO = "Knowledge is Power";
 const VALUES = "DISCIPLINE  •  QUALITY  •  HARDWORKING";
 // ============================================
@@ -424,7 +425,7 @@ async function drawCard(side, p, school, qr) {
   // microtext on the gold lines
   const micro = (top, size) => {
     x.font = "700 " + size + "px " + FONT; x.fillStyle = NAVY; x.textAlign = "left";
-    x.fillText((title.toUpperCase() + " • ").repeat(60), 0, top);
+    x.fillText((COMPANY + " • ").repeat(60), 0, top);
   };
   micro(158, 7); micro(581, 5);
 
@@ -474,6 +475,21 @@ async function drawCard(side, p, school, qr) {
     text("EXPIRY DATE", 340, 360, 19, BLUE, 250, 700); text(day(p.expiry), 340, 396, 31, NAVY, 250);
     const sos = [p.emergency && "Emergency: " + p.emergency, p.blood && "Blood group: " + p.blood].filter(Boolean).join("   ");
     if (sos) text(sos, 50, 325, 21, NAVY, 610, 800);
+    // company name in small blue lines around the QR code
+    x.save(); x.beginPath(); x.rect(665, 162, 346, 412); x.clip();
+    x.font = "700 9px " + FONT; x.fillStyle = "#1f4592a6"; x.textAlign = "left";
+    for (let r = 100; r < 600; r += 22) {
+      let a = Math.PI;
+      for (const ch of (COMPANY + " • ").repeat(8)) {
+        if (a > Math.PI * 1.5) break;
+        const w = x.measureText(ch).width;
+        x.save(); x.translate(1011 + r * Math.cos(a), 638 + r * Math.sin(a)); x.rotate(a + Math.PI / 2); x.fillText(ch, 0, 0); x.restore();
+        a += w / r;
+      }
+    }
+    x.restore();
+    // keep the words under the QR code easy to read
+    x.fillStyle = "#ffffffd9"; x.fillRect(693, 492, 280, 76);
     if (p.code) text(p.code, 833, 558, 25, NAVY, 280, 900, "center");
     fit(stamp, 70, 416, 250, 120); fit(head, 220, 416, 250, 120);
     x.fillStyle = NAVY; x.fillRect(70, 540, 400, 2);
@@ -514,7 +530,7 @@ async function verify(token) {
     front.className = back.className = "side";
 
     const status = document.createElement("p"); status.className = "big";
-    status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ GENUINE ID";
+    status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ GENUINE DIGITAL CARD";
     const file = (p.number || "id").replace(/[^a-z0-9]+/gi, "-") + "-card";
     const image = button("⬇ Save ID card (image)", () => {
       const all = document.createElement("canvas"); all.width = 1011; all.height = 1306;
