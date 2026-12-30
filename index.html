@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap">
-<title>School Digital ID</title>
+<title>ZENTIQ-DIGITAL SYSTEMS LTD</title>
 <style>
 :root{--ink:#14284b;--paper:#eef2f8;--card:#fff;--gold:#f2b705;--line:#c9d3e3}
 *{box-sizing:border-box}
@@ -31,7 +31,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 </style>
 </head>
 <body>
-<header><h1>School Digital ID</h1></header>
+<header><h1>ZENTIQ-DIGITAL SYSTEMS LTD</h1></header>
 <main>
 <div id="busy" role="status" hidden><i></i><span id="busyText"></span></div>
 <p id="msg" role="status"></p>
@@ -88,7 +88,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 // ===== CHANGE ONLY THE SCHOOL NAME HERE =====
-const SCHOOL_NAME = "Brilliant School";
+const SCHOOL_NAME = "ZENTIQ-DIGITAL SYSTEMS LTD";
 const MOTTO = "Knowledge is Power";
 const VALUES = "DISCIPLINE  •  QUALITY  •  HARDWORKING";
 // ============================================
@@ -503,7 +503,7 @@ async function verify(token) {
     const p = d.data();
     const found = await schoolDoc(p.school).get();
     const school = found.exists ? found.data() : {};
-    document.title = document.querySelector("header h1").textContent = (school.name || SCHOOL_NAME) + " Digital ID";
+    document.title = document.querySelector("header h1").textContent = school.name || SCHOOL_NAME;
     const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
     p.code = cardCode(token, school.name || SCHOOL_NAME);
@@ -514,7 +514,7 @@ async function verify(token) {
     front.className = back.className = "side";
 
     const status = document.createElement("p"); status.className = "big";
-    status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ VALID ID";
+    status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ GENUINE ID";
     const file = (p.number || "id").replace(/[^a-z0-9]+/gi, "-") + "-card";
     const image = button("⬇ Save ID card (image)", () => {
       const all = document.createElement("canvas"); all.width = 1011; all.height = 1306;
@@ -530,14 +530,14 @@ async function verify(token) {
       doc.addImage(back.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 85.6, 54);
       doc.save(file + ".pdf");
     });
-    const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
-    $("verify").replaceChildren(status, code, front, back, image, pdf); say("");
-    // Only a logged-in admin sees the edit button
+    $("verify").replaceChildren(status, front, back); say("");
+    // Only a logged-in admin sees the buttons
     const stop = auth.onAuthStateChanged(async user => {
       if (!user) return;
       stop();
       try {
         if (!(await db.collection("admins").doc(user.uid).get()).exists) return;
+        $("verify").append(image, pdf);
         if (p.type === "Staff" && p.active && !(p.expiry && p.expiry < today))
           ["Sign in", "Sign out"].forEach(action => $("verify").append(button(action, () => run(async () => {
             await db.collection("attendance").add({ token, number: p.number, name: p.name, action, at: firebase.firestore.FieldValue.serverTimestamp() });
