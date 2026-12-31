@@ -63,8 +63,10 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <input id="newCode" placeholder="School abbreviation (e.g. ZGA)" maxlength="10" autocapitalize="characters">
     <input id="newMotto" placeholder="New school motto (optional)" maxlength="60">
     <input id="newValues" placeholder="Words at the bottom of the card (optional)" maxlength="60">
+    <input id="newSchoolContact" type="tel" placeholder="School contact number (optional)" maxlength="30">
     <button id="newSchoolBtn">Add new school</button>
-    <label>Images are for <select id="schoolPick"></select></label>
+    <label>School settings are for <select id="schoolPick"></select></label>
+    <label>School contact number (shown on card back) <input id="schoolContact" type="tel" placeholder="e.g. +250 788 888 998" maxlength="30"></label>
     <label>School logo <input id="logo" type="file" accept="image/*"></label>
     <label>School stamp <input id="stamp" type="file" accept="image/*"></label>
     <label>Headteacher's signature <input id="headSign" type="file" accept="image/*"></label>
@@ -210,6 +212,7 @@ async function lockSchool() {
   const id = $("schoolPick").value;
   const d = id ? await schoolDoc(id).get({ source: "server" }) : main;
   for (const k of ["logo", "stamp"]) $(k).parentElement.hidden = !!(d.exists && d.data()[k]);
+  $("schoolContact").value = (d.exists && d.data().contactNumber) || "";
 }
 async function load() {
   await lockSchool();
@@ -509,6 +512,8 @@ async function drawCard(side, p, school, qr) {
   } else {
     ["This card is the property of " + title + ".", "It is not transferable. If found, please", "return it to the school."]
       .forEach((line, i) => text(line, 50, 220 + i * 38, 26, NAVY, 610, 700));
+    text("IF FOUND CALL:", 50, 305, 22, BLUE, 280, 900);
+    text(school.contactNumber || "[SCHOOL CONTACT NUMBER]", 50, 339, 28, NAVY, 590, 900);
     text("DATE ISSUED", 50, 360, 19, BLUE, 250, 700); text(day(p.issued), 50, 396, 31, NAVY, 250);
     text("EXPIRY DATE", 340, 360, 19, BLUE, 250, 700); text(day(p.expiry), 340, 396, 31, NAVY, 250);
     const sos = [p.emergency && "Emergency: " + p.emergency, p.blood && "Blood group: " + p.blood].filter(Boolean).join("   ");
@@ -750,21 +755,20 @@ $("newSchoolBtn").onclick = () => run(async () => {
   if (code.length > 10) return say("The abbreviation must be 10 characters or fewer.");
   if (schools[id] || name.toLowerCase() === SCHOOL_NAME.toLowerCase()) return say("That school is already added.");
   if (Object.values(schoolCodes).includes(code) || code === SCHOOL_CODE) return say("That abbreviation is already in use. Choose a unique one.");
-  await schoolDoc(id).set({ name, abbreviation: code, motto: $("newMotto").value.trim(), values: $("newValues").value.trim() });
+  await schoolDoc(id).set({ name, abbreviation: code, motto: $("newMotto").value.trim(), values: $("newValues").value.trim(), contactNumber: $("newSchoolContact").value.trim() });
   await schoolDoc("").set({ schools: { [id]: name }, schoolCodes: { [id]: code } }, { merge: true });
   await lockSchool();
   $("schoolPick").value = id; await lockSchool();
-  ["newName", "newCode", "newMotto", "newValues"].forEach(k => $(k).value = "");
+  ["newName", "newCode", "newMotto", "newValues", "newSchoolContact"].forEach(k => $(k).value = "");
   say("School added. Now choose its logo, stamp and signature.");
 });
 $("schoolBtn").onclick = () => run(async () => {
-  const data = {};
+  const data = { contactNumber: $("schoolContact").value.trim() };
   for (const k of ["logo", "stamp", "headSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
-  if (!Object.keys(data).length) return say("Choose an image first.");
   await schoolDoc($("schoolPick").value).set(data, { merge: true });
   await lockSchool();
   $("headSign").value = "";
-  say("School images saved.");
+  say("School settings saved, including the contact number.");
 });
 $("addBtn").onclick = async () => {
   const data = {};
