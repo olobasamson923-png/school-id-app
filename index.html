@@ -552,8 +552,14 @@ async function verify(token) {
     const front = await drawCard("front", p, school, qr), back = await drawCard("back", p, school, qr);
     front.className = back.className = "side";
 
+    // Prominent authenticity banner shown immediately when the QR code is scanned.
+    const genuine = document.createElement("div");
+    genuine.textContent = "✓ GENUINE DIGITAL CARD";
+    genuine.setAttribute("role", "heading");
+    genuine.setAttribute("aria-level", "2");
+    genuine.style.cssText = "background:#f2b705;color:#0b1a3a;border:2px solid #d49a00;border-radius:10px;padding:13px 16px;margin:12px 0;text-align:center;font-weight:900;font-size:clamp(18px,4vw,24px);letter-spacing:.4px;box-shadow:0 3px 10px #14284b20";
     const status = document.createElement("p"); status.className = "big";
-    status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ VALID ID";
+    status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ AUTHENTIC — VALID ID";
     const file = (p.number || "id").replace(/[^a-z0-9]+/gi, "-") + "-card";
     const image = button("⬇ Save ID card (image)", () => {
       const all = document.createElement("canvas"); all.width = 1011; all.height = 1306;
@@ -570,7 +576,7 @@ async function verify(token) {
       doc.save(file + ".pdf");
     });
     const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
-    $("verify").replaceChildren(status, code, front, back, image, pdf); say("");
+    $("verify").replaceChildren(genuine, status, code, front, back, image, pdf); say("");
     // Only a logged-in admin sees the edit button
     const stop = auth.onAuthStateChanged(async user => {
       if (!user) return;
