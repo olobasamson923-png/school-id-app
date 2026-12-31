@@ -561,6 +561,17 @@ async function verify(token) {
       try {
         if (!(await db.collection("admins").doc(user.uid).get()).exists) return;
         $("verify").append(image, pdf);
+        $("verify").append(button("📶 Write to NFC card", () => run(async () => {
+          if (!("NDEFReader" in window)) return say("To write NFC cards, open this page in Chrome on an Android phone with NFC.");
+          const stopper = new AbortController(), timer = setTimeout(() => stopper.abort(), 30000);
+          try {
+            await new NDEFReader().write({ records: [{ recordType: "url", data: location.origin + location.pathname + "?v=" + token }] }, { signal: stopper.signal });
+            say("NFC card written for " + p.name + ". Tap it on a phone to test.");
+          } catch (e) {
+            if (e.name !== "AbortError") throw e;
+            say("No NFC card found. Press the button and try again.");
+          } finally { clearTimeout(timer); }
+        }, "Hold the NFC card against the back of the phone...")));
         if (p.type === "Staff" && p.active && !(p.expiry && p.expiry < today))
           ["Sign in", "Sign out"].forEach(action => $("verify").append(button(action, () => run(async () => {
             await db.collection("attendance").add({ token, number: p.number, name: p.name, action, at: firebase.firestore.FieldValue.serverTimestamp() });
