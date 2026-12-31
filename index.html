@@ -445,6 +445,14 @@ async function drawCard(side, p, school, qr) {
   shape("#f2b70555", [900, 0], [950, 0], [860, 150], [810, 150]);
   circle(95, 80, 62, "#fff");
   x.save(); x.beginPath(); x.arc(95, 80, 58, 0, 7); x.clip(); fit(logo, 41, 26, 108, 108); x.restore();
+  // Authenticity label displayed on both sides of every generated ID card
+  x.save();
+  x.fillStyle = "#f2b705";
+  x.strokeStyle = "#fff1b8";
+  x.lineWidth = 2;
+  x.beginPath(); x.roundRect(755, 16, 235, 34, 9); x.fill(); x.stroke();
+  text("GENUINE DIGITAL CARD", 872, 39, 15, NAVY, 220, 900, "center");
+  x.restore();
   text(title.toUpperCase(), 180, 82, 60, "#fff", 800, 900);
   text(motto, 182, 124, 28, GOLD, 800, 700);
 
