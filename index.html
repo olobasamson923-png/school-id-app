@@ -34,6 +34,21 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 .stat strong{display:block;font-size:1.35rem}.stat span{font-size:.82rem;color:#52627b}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .tools button{margin:0}.muted{font-size:.85rem;color:#52627b}
+main.wide{max-width:1040px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:2px solid var(--line);margin-bottom:16px}
+.tabs button{margin:0 0 -2px;background:none;color:#52627b;border-radius:0;border-bottom:3px solid transparent;padding:12px 2px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--gold)}
+#dash h2{font-size:1.05rem;margin:0 0 10px}
+.panel-box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:0 0 12px;min-width:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start}
+.cols>.panel-box{margin:0}
+.cols{margin-bottom:12px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;margin:8px 0;font-size:.9rem}
+.bar i{grid-column:1/-1;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--p),#e3e9f4 var(--p))}
+.todo{display:flex;justify-content:space-between;background:#fff;color:var(--ink);border:1px solid var(--line);text-align:left;font-weight:500}
+#focusNote{margin:8px 0}
+.log{max-height:260px;overflow:auto;font-size:.9rem}.log p{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
+@media(min-width:760px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}}
 </style>
 </head>
 <body>
@@ -261,9 +276,107 @@ function deptList(value, typeSelect) {
   return list;
 }
 
+// ===== DASHBOARD =====
+let focus = "";
+const isoDay = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const ISSUES = {
+  "Missing photo": s => !s.photo,
+  "No QR code yet": s => !s.verifytoken,
+  "Expired ID": s => s.expiry && s.expiry < isoDay(new Date()),
+  "Expiring within 30 days": s => s.expiry && s.expiry >= isoDay(new Date()) && s.expiry <= isoDay(new Date(Date.now() + 30 * 864e5)),
+  "Deactivated ID": s => s.active === "false"
+};
+const el = (tag, cls = "", text = "") => { const n = document.createElement(tag); n.className = cls; n.textContent = text; return n; };
+const panels = {};
+function openTab(name) {
+  Object.entries(panels).forEach(([k, p]) => { p.hidden = k !== name; p.tab.setAttribute("aria-selected", k === name); });
+}
+function setFocus(name) {
+  focus = name;
+  ["search", "section", "typeFilter", "statusFilter"].forEach(k => $(k).value = "");
+  $("focusNote").hidden = !name;
+  $("focusNote").textContent = "Showing: " + name + " (tap to clear)";
+  show();
+  if (name) openTab("Records");
+}
+function barChart(id, values) {
+  const counts = {};
+  values.forEach(v => counts[v] = (counts[v] || 0) + 1);
+  const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([label, n]) => {
+    const row = el("div", "bar"), line = el("i");
+    line.style.setProperty("--p", 100 * n / values.length + "%");
+    row.append(el("span", "", label), el("strong", "", n), line);
+    return row;
+  });
+  $(id).replaceChildren(...rows.length ? rows : [el("p", "muted", "Add a record to see this chart.")]);
+}
+function drawDashboard() {
+  $("kpis").innerHTML = $("stats").innerHTML;
+  barChart("bySection", students.map(s => personSection(s) || "Not set"));
+  barChart("byGender", students.map(s => (s.gender || "Not set").toUpperCase()));
+  barChart("bySchool", students.map(s => schoolName(s.school)));
+  $("todos").replaceChildren(...Object.entries(ISSUES).map(([name, test]) => {
+    const n = students.filter(test).length, b = button("", () => setFocus(name));
+    b.className = "todo"; b.disabled = !n;
+    b.append(el("span", "", name), el("strong", "", n));
+    return b;
+  }));
+}
+let dayRows = [];
+async function loadAttendance() {
+  const picked = $("attDate").value || isoDay(new Date());
+  $("attDate").value = picked;
+  $("attLog").replaceChildren(el("p", "muted", "Loading..."));
+  try {
+    const start = new Date(picked + "T00:00"), end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    const snap = await db.collection("attendance").where("at", ">=", start).where("at", "<", end).orderBy("at").get();
+    dayRows = snap.docs.map(d => d.data());
+    const last = new Map(dayRows.map(r => [r.number, r.action]));
+    const inside = [...last.values()].filter(a => a === "Sign in").length;
+    $("attSummary").textContent = last.size + " staff recorded, " + inside + " still signed in";
+    $("attLog").replaceChildren(...dayRows.length ? [...dayRows].reverse().map(r => el("p", "", r.at.toDate().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "  " + r.name + ": " + r.action.toLowerCase())) : [el("p", "muted", "No sign-ins on this date.")]);
+  } catch (e) {
+    dayRows = [];
+    $("attSummary").textContent = "";
+    $("attLog").replaceChildren(el("p", "muted", "Couldn't load attendance: " + e.message));
+  }
+}
+function buildDashboard() {
+  const dash = $("dash"), [add, settings, certs, tools] = dash.querySelectorAll(":scope > details");
+  const nav = el("nav", "tabs");
+  nav.setAttribute("role", "tablist");
+  ["Dashboard", "Records", "Add", "Settings"].forEach(name => {
+    const p = el("div"), tab = button(name, () => { openTab(name); if (name === "Dashboard") loadAttendance(); });
+    tab.type = "button"; tab.setAttribute("role", "tab");
+    p.tab = tab; panels[name] = p; nav.append(tab);
+  });
+  const home = panels.Dashboard;
+  home.innerHTML = `<div id="kpis" class="stats"></div>
+    <div class="cols"><div class="panel-box"><h2>Needs attention</h2><div id="todos"></div></div>
+    <div class="panel-box"><h2>Staff attendance</h2><input id="attDate" type="date" aria-label="Attendance date"><p id="attSummary" class="muted"></p><div id="attLog" class="log"></div></div></div>
+    <div class="cols"><div class="panel-box"><h2>Education sections</h2><div id="bySection"></div></div>
+    <div class="panel-box"><h2>Gender</h2><div id="byGender"></div></div>
+    <div class="panel-box"><h2>Schools</h2><div id="bySchool"></div></div></div>`;
+  const note = button("", () => setFocus(""));
+  note.id = "focusNote"; note.hidden = true;
+  let node = $("search");
+  while (node && node !== $("attendanceBtn")) { const next = node.nextSibling; panels.Records.append(node); node = next; }
+  panels.Records.prepend(note);
+  panels.Records.append(certs, tools);
+  tools.open = false;
+  panels.Add.append(add); panels.Settings.append(settings);
+  add.open = settings.open = true;
+  dash.prepend(nav, ...Object.values(panels));
+  $("attDate").parentElement.append($("attendanceBtn"));
+  $("attendanceBtn").textContent = "Download attendance (CSV)";
+  $("attDate").onchange = loadAttendance;
+  openTab(editing ? "Records" : "Dashboard");
+}
+
 function show() {
   const q = $("search").value.toLowerCase();
-  const found = students.filter(s => (s.studentname + " " + s.admissionnumber + " " + (s["class"] || "") + " " + (s.studentphone || "")).toLowerCase().includes(q)
+  const found = students.filter(s => (!focus || ISSUES[focus](s)) && (s.studentname + " " + s.admissionnumber + " " + (s["class"] || "") + " " + (s.studentphone || "")).toLowerCase().includes(q)
     && (!$("section").value || personSection(s) === $("section").value)
     && (!$("typeFilter").value || (s.cardtype || "Student") === $("typeFilter").value)
     && (!$("statusFilter").value || ($("statusFilter").value === "active" ? s.active !== "false" : s.active === "false")));
@@ -304,6 +417,7 @@ function show() {
   const staff = students.filter(s => s.cardtype === "Staff").length;
   const studentCount = students.length - staff;
   $("stats").innerHTML = `<div class="stat"><strong>${students.length}</strong><span>Total records</span></div><div class="stat"><strong>${studentCount}</strong><span>Students</span></div><div class="stat"><strong>${staff}</strong><span>Staff</span></div><div class="stat"><strong>${active}</strong><span>Active IDs</span></div>`;
+  drawDashboard();
 }
 
 // Once saved, the logo and stamp are locked so they stay the same on every card
@@ -914,7 +1028,7 @@ else auth.onAuthStateChanged(async user => {
   try {
     const admin = await db.collection("admins").doc(user.uid).get();
     if (!admin.exists) { await auth.signOut(); return say("This account is not an admin."); }
-    await load(); $("dash").hidden = false; say("");
+    await load(); $("dash").hidden = false; say(""); $("dash").parentElement.classList.add("wide"); loadAttendance();
     document.querySelector("#list details[open]")?.scrollIntoView();
   } catch (e) { $("login").hidden = false; say("Couldn't load students: " + e.message); }
 });
@@ -924,14 +1038,14 @@ $("loginBtn").onclick = async () => {
   try { await auth.signInWithEmailAndPassword($("email").value.trim(), $("password").value); }
   catch (e) { say("Login failed: " + e.message); }
 };
-$("logoutBtn").onclick = async () => { await auth.signOut(); students = []; $("list").replaceChildren(); $("password").value = ""; say(""); };
+$("logoutBtn").onclick = async () => { await auth.signOut(); students = []; $("list").replaceChildren(); $("dash").parentElement.classList.remove("wide"); $("password").value = ""; say(""); };
+buildDashboard();
 $("attendanceBtn").onclick = () => run(async () => {
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  const snap = await db.collection("attendance").where("at", ">=", start).orderBy("at").get();
-  if (snap.empty) return say("No sign-ins recorded today.");
+  await loadAttendance();
+  if (!dayRows.length) return say("No sign-ins recorded on that date.");
   const cell = v => '"' + String(v || "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
-  const rows = snap.docs.map(d => d.data()).map(r => [r.number, r.name, r.action, r.at.toDate().toLocaleString()].map(cell).join(","));
-  save(URL.createObjectURL(new Blob([["ID number,Name,Action,Time", ...rows].join("\n")], { type: "text/csv" })), "attendance.csv");
+  const rows = dayRows.map(r => [r.number, r.name, r.action, r.at.toDate().toLocaleString()].map(cell).join(","));
+  save(URL.createObjectURL(new Blob([["ID number,Name,Action,Time", ...rows].join("\n")], { type: "text/csv" })), "attendance-" + $("attDate").value + ".csv");
 });
 $("search").oninput = show;
 $("section").onchange = show;
@@ -995,7 +1109,7 @@ $("addBtn").onclick = async () => {
     addPhones = phoneList(""); $("studentPhone").replaceChildren(addPhones);
     addDepts = deptList("", $("cardType")); $("class").replaceChildren(addDepts);
     $("search").value = data.admissionNumber; $("section").value = "";
-    await load(); say("Added. ID number: " + data.admissionNumber + ". Clear the search box to see everyone.");
+    await load(); openTab("Records"); say("Added. ID number: " + data.admissionNumber + ". Clear the search box to see everyone.");
   } catch (e) { say("Couldn't add record: " + e.message); }
   $("addBtn").disabled = false;
   busy("");
