@@ -29,6 +29,11 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 #busy i{width:56px;height:56px;border-radius:50%;border:6px solid #ffffff40;border-top-color:var(--gold);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #msg:not(:empty){position:sticky;top:0;z-index:5;background:#fff3cd;padding:10px;border-radius:6px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.stat{background:#fff;border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:8px;padding:10px}
+.stat strong{display:block;font-size:1.35rem}.stat span{font-size:.82rem;color:#52627b}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.tools button{margin:0}.muted{font-size:.85rem;color:#52627b}
 </style>
 </head>
 <body>
@@ -72,14 +77,70 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <label>School stamp <input id="stamp" type="file" accept="image/*"></label>
     <label>Headteacher's signature <input id="headSign" type="file" accept="image/*"></label>
     <button id="schoolBtn">Save school images</button>
+    <p><strong>Remove saved school images</strong></p>
+    <p>Choose a removal button to clear the saved image for the selected school. This does not delete student records or other school settings.</p>
+    <button type="button" id="deleteLogoBtn">Delete school logo</button>
+    <button type="button" id="deleteStampBtn">Delete school stamp</button>
+    <button type="button" id="deleteHeadSignBtn">Delete Headteacher's signature</button>
   </details>
   <details>
     <summary>Certificates</summary>
     <label>Academic year <input id="certYear" type="number"></label>
     <button id="certAllBtn">Download certificates for all students shown</button>
   </details>
-  <input id="search" placeholder="Search by name or admission number">
-  <select id="section"><option value="">All sections</option><option value="NURSERY SECTION">NURSERY SECTION</option><option value="LOWER PRIMARY">LOWER PRIMARY (P1 to P3)</option><option value="UPPER PRIMARY">UPPER PRIMARY (P4 to P7)</option></select>
+  <details open>
+    <summary>Records overview and management tools</summary>
+    <div id="stats" class="stats" aria-live="polite"></div>
+    <div class="tools">
+      <button type="button" id="exportCsvBtn">Export displayed records (CSV)</button>
+      <button type="button" id="backupBtn">Download full backup (JSON)</button>
+    </div>
+    <p class="muted">CSV exports follow the current search and filters. JSON backup includes all loaded records and should be stored securely.</p>
+  </details>
+  <input id="search" placeholder="Search by name, ID, class or phone">
+  <label for="typeFilter">Record type</label>
+  <select id="typeFilter"><option value="">Students and staff</option><option value="Student">Students only</option><option value="Staff">Staff only</option></select>
+  <label for="statusFilter">ID status</label>
+  <select id="statusFilter"><option value="">All statuses</option><option value="active">Active IDs</option><option value="inactive">Deactivated IDs</option></select>
+  <label for="section">View records by education section</label>
+  <select id="section">
+    <option value="">All sections</option>
+    <option value="NURSERY SECTION">Nursery / Kindergarten</option>
+    <option value="LOWER PRIMARY">Lower Primary (P1–P3)</option>
+    <option value="UPPER PRIMARY">Upper Primary (P4–P7)</option>
+    <option value="O LEVEL">O Level</option>
+    <option value="A LEVEL">A Level</option>
+    <option value="SECONDARY SCHOOL">Secondary School</option>
+    <option value="UNIVERSITY">University</option>
+    <option value="TVET">TVET / Technical Training</option>
+    <option value="NURSING SCHOOL">Nursing School</option>
+    <option value="COLLEGE">College</option>
+    <option value="VOCATIONAL TRAINING">Vocational Training</option>
+    <option value="TEACHER TRAINING">Teacher Training / TTC</option>
+    <option value="MEDICAL SCHOOL">Medical School</option>
+    <option value="LAW SCHOOL">Law School</option>
+    <option value="POLYTECHNIC">Polytechnic</option>
+    <option value="INSTITUTE">Institute</option>
+    <option value="PROFESSIONAL TRAINING">Professional Training</option>
+    <option value="DIPLOMA PROGRAMME">Diploma Programme</option>
+    <option value="CERTIFICATE PROGRAMME">Certificate Programme</option>
+    <option value="POSTGRADUATE">Postgraduate Studies</option>
+    <option value="MASTERS">Master's Degree</option>
+    <option value="DOCTORAL STUDIES">Doctoral / PhD Studies</option>
+    <option value="RESEARCH CENTRE">Research Centre</option>
+    <option value="APPRENTICESHIP">Apprenticeship</option>
+    <option value="ADULT EDUCATION">Adult Education</option>
+    <option value="SPECIAL NEEDS EDUCATION">Special Needs Education</option>
+    <option value="FOUNDATION PROGRAMME">Foundation Programme</option>
+    <option value="LANGUAGE SCHOOL">Language School</option>
+    <option value="BUSINESS SCHOOL">Business School</option>
+    <option value="AGRICULTURAL SCHOOL">Agricultural School</option>
+    <option value="HOSPITALITY SCHOOL">Hospitality / Tourism School</option>
+    <option value="ARTS SCHOOL">Arts / Design School</option>
+    <option value="AVIATION SCHOOL">Aviation School</option>
+    <option value="RELIGIOUS STUDIES">Religious Studies Institution</option>
+    <option value="OTHER SECTION">Other Section</option>
+  </select>
   <div id="list"></div>
   <button id="attendanceBtn">Download today's staff attendance</button>
   <button id="logoutBtn">Log out</button>
@@ -125,9 +186,44 @@ let students = [];
 const editing = new URLSearchParams(location.search).get("edit");
 // Nursery, Lower (P1-P3) or Upper (P4-P7), worked out from the class
 function sectionOf(group = "") {
-  if (/nursery|baby|middle|top/i.test(group)) return "NURSERY SECTION";
-  const m = group.match(/\b(?:p|primary)\s*\.?\s*([1-7])(?!\d)/i);
-  return m ? (m[1] <= 3 ? "LOWER PRIMARY" : "UPPER PRIMARY") : "";
+  const value = String(group || "").trim().toLowerCase();
+  if (!value) return "";
+  // Match specialist and post-primary institutions before general school terms.
+  if (/nursing|midwifery/.test(value)) return "NURSING SCHOOL";
+  if (/post.?graduate|postgraduate/.test(value)) return "POSTGRADUATE";
+  if (/master.?s degree|masters programme|\bmba\b/.test(value)) return "MASTERS";
+  if (/doctoral|\bphd\b|doctor of philosophy/.test(value)) return "DOCTORAL STUDIES";
+  if (/research centre|research institute/.test(value)) return "RESEARCH CENTRE";
+  if (/apprentice/.test(value)) return "APPRENTICESHIP";
+  if (/adult education|adult learning/.test(value)) return "ADULT EDUCATION";
+  if (/special needs|inclusive education/.test(value)) return "SPECIAL NEEDS EDUCATION";
+  if (/foundation programme|foundation course/.test(value)) return "FOUNDATION PROGRAMME";
+  if (/language school|language institute/.test(value)) return "LANGUAGE SCHOOL";
+  if (/business school|business institute/.test(value)) return "BUSINESS SCHOOL";
+  if (/agricultural school|agriculture institute/.test(value)) return "AGRICULTURAL SCHOOL";
+  if (/hospitality|tourism school|hotel management/.test(value)) return "HOSPITALITY SCHOOL";
+  if (/arts school|design school|creative arts/.test(value)) return "ARTS SCHOOL";
+  if (/aviation|flight school/.test(value)) return "AVIATION SCHOOL";
+  if (/religious studies|theological|seminary/.test(value)) return "RELIGIOUS STUDIES";
+  if (/diploma/.test(value)) return "DIPLOMA PROGRAMME";
+  if (/certificate course|certificate programme/.test(value)) return "CERTIFICATE PROGRAMME";
+  if (/tvet|technical.?and.?vocational|technical institute/.test(value)) return "TVET";
+  if (/university|universit/.test(value)) return "UNIVERSITY";
+  if (/polytechnic/.test(value)) return "POLYTECHNIC";
+  if (/teacher.?training|\bttc\b|primary teacher.?s college/.test(value)) return "TEACHER TRAINING";
+  if (/medical school|medical college/.test(value)) return "MEDICAL SCHOOL";
+  if (/law school|faculty of law/.test(value)) return "LAW SCHOOL";
+  if (/vocational|craft training/.test(value)) return "VOCATIONAL TRAINING";
+  if (/professional training|professional institute/.test(value)) return "PROFESSIONAL TRAINING";
+  if (/college/.test(value)) return "COLLEGE";
+  if (/institute/.test(value)) return "INSTITUTE";
+  if (/kindergarten|nursery|baby class|middle class|top class|pre.?primary/.test(value)) return "NURSERY SECTION";
+  if (/a.?level|advanced level|senior [ five6]|senior [ six6]|s[56]\b/.test(value)) return "A LEVEL";
+  if (/o.?level|ordinary level|senior [ one1-4]|s[1-4]\b/.test(value)) return "O LEVEL";
+  if (/secondary|high school/.test(value)) return "SECONDARY SCHOOL";
+  const m = value.match(/\b(?:p|primary)\s*\.?\s*([1-7])(?!\d)/i);
+  if (m) return Number(m[1]) <= 3 ? "LOWER PRIMARY" : "UPPER PRIMARY";
+  return "OTHER SECTION";
 }
 const personSection = s => sectionOf(s.cardtype === "Staff" ? s.classled : s["class"]);
 // Surname in capitals; given and other names exactly as typed
@@ -167,8 +263,10 @@ function deptList(value, typeSelect) {
 
 function show() {
   const q = $("search").value.toLowerCase();
-  const found = students.filter(s => (s.studentname + " " + s.admissionnumber).toLowerCase().includes(q)
-    && (!$("section").value || personSection(s) === $("section").value));
+  const found = students.filter(s => (s.studentname + " " + s.admissionnumber + " " + (s["class"] || "") + " " + (s.studentphone || "")).toLowerCase().includes(q)
+    && (!$("section").value || personSection(s) === $("section").value)
+    && (!$("typeFilter").value || (s.cardtype || "Student") === $("typeFilter").value)
+    && (!$("statusFilter").value || ($("statusFilter").value === "active" ? s.active !== "false" : s.active === "false")));
   $("list").replaceChildren(...found.map(s => {
     const card = document.createElement("article"); card.className = "id";
     const h = document.createElement("h2"); h.textContent = partsOf(s).filter(Boolean).join(" ") || "No name";
@@ -202,6 +300,10 @@ function show() {
     return card;
   }));
   if (!found.length) $("list").textContent = students.length ? "No match found." : "No records yet. Add one above.";
+  const active = students.filter(s => s.active !== "false").length;
+  const staff = students.filter(s => s.cardtype === "Staff").length;
+  const studentCount = students.length - staff;
+  $("stats").innerHTML = `<div class="stat"><strong>${students.length}</strong><span>Total records</span></div><div class="stat"><strong>${studentCount}</strong><span>Students</span></div><div class="stat"><strong>${staff}</strong><span>Staff</span></div><div class="stat"><strong>${active}</strong><span>Active IDs</span></div>`;
 }
 
 // Once saved, the logo and stamp are locked so they stay the same on every card
@@ -214,7 +316,6 @@ async function lockSchool() {
   const d = id ? await schoolDoc(id).get({ source: "server" }) : main;
   const settings = d.exists ? d.data() : {};
   $("logo").parentElement.hidden = false;
-  $("stamp").parentElement.hidden = !!settings.stamp;
   const systemLogo = $("systemLogo");
   if (settings.logo) { systemLogo.src = settings.logo; systemLogo.style.display = "block"; }
   else { systemLogo.removeAttribute("src"); systemLogo.style.display = "none"; }
@@ -777,6 +878,34 @@ $("certAllBtn").onclick = () => run(() => {
   return saveCerts(list, $("certYear").value.trim(), "certificates-" + $("certYear").value.trim());
 });
 
+function displayedRecords() {
+  const q = $("search").value.toLowerCase();
+  return students.filter(s => (s.studentname + " " + s.admissionnumber + " " + (s["class"] || "") + " " + (s.studentphone || "")).toLowerCase().includes(q)
+    && (!$("section").value || personSection(s) === $("section").value)
+    && (!$("typeFilter").value || (s.cardtype || "Student") === $("typeFilter").value)
+    && (!$("statusFilter").value || ($("statusFilter").value === "active" ? s.active !== "false" : s.active === "false")));
+}
+function downloadData(data, filename, mime) {
+  const url = URL.createObjectURL(new Blob([data], {type:mime}));
+  const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+$("exportCsvBtn").onclick = () => {
+  const rows = displayedRecords();
+  if (!rows.length) return say("There are no displayed records to export.");
+  const cols = ["studentname","admissionnumber","cardtype","class","gender","dateofbirth","studentphone","school","active","position","classled","issued","expiry"];
+  const csvCell = v => '"' + String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const csv = [cols.join(","), ...rows.map(r => cols.map(k => csvCell(k === "school" ? schoolName(r[k]) : r[k])).join(","))].join("\r\n");
+  downloadData("\ufeff" + csv, "school-records-" + new Date().toISOString().slice(0,10) + ".csv", "text/csv;charset=utf-8");
+  say(rows.length + " displayed records exported to CSV.");
+};
+$("backupBtn").onclick = () => {
+  if (!students.length) return say("There are no records to back up.");
+  const backup = { product:"School Digital ID", exportedAt:new Date().toISOString(), schools, records:students.map(s => ({...s.raw, _documentId:s.ref.id})) };
+  downloadData(JSON.stringify(backup, null, 2), "school-digital-id-backup-" + new Date().toISOString().slice(0,10) + ".json", "application/json");
+  say("Full JSON backup downloaded. Keep it in a secure location.");
+};
+
 const scanned = new URLSearchParams(location.search).get("v");
 if (scanned) verify(scanned);
 else auth.onAuthStateChanged(async user => {
@@ -806,6 +935,8 @@ $("attendanceBtn").onclick = () => run(async () => {
 });
 $("search").oninput = show;
 $("section").onchange = show;
+$("typeFilter").onchange = show;
+$("statusFilter").onchange = show;
 let addPhones = phoneList("");
 $("studentPhone").append(addPhones);
 let addDepts = deptList("", $("cardType"));
@@ -830,9 +961,21 @@ $("schoolBtn").onclick = () => run(async () => {
   for (const k of ["logo", "stamp", "headSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
   await schoolDoc($("schoolPick").value).set(data, { merge: true });
   await lockSchool();
-  $("logo").value = ""; $("headSign").value = "";
-  say("School settings saved. The logo now appears in the system header and on both sides of ID cards.");
+  $("logo").value = ""; $("stamp").value = ""; $("headSign").value = "";
+  say("School settings saved. The selected school's logo, stamp and signature settings have been updated.");
 });
+async function deleteSchoolImage(field, label) {
+  const schoolId = $("schoolPick").value || "";
+  if (!confirm("Delete the saved " + label + " for " + schoolName(schoolId) + "?")) return;
+  await run(async () => {
+    await schoolDoc(schoolId).set({ [field]: firebase.firestore.FieldValue.delete() }, { merge: true });
+    await lockSchool();
+    say(label + " deleted for " + schoolName(schoolId) + ".");
+  }, "Removing " + label + "...");
+}
+$("deleteLogoBtn").onclick = () => deleteSchoolImage("logo", "school logo");
+$("deleteStampBtn").onclick = () => deleteSchoolImage("stamp", "school stamp");
+$("deleteHeadSignBtn").onclick = () => deleteSchoolImage("headSign", "Headteacher's signature");
 $("addBtn").onclick = async () => {
   const data = {};
   FIELDS.forEach(([k]) => data[k] = k === "studentPhone" ? addPhones.read() : k === "class" ? addDepts.read() : $(k).value.trim());
