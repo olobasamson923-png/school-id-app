@@ -512,11 +512,12 @@ async function drawCard(side, p, school, qr) {
   } else {
     ["This card is the property of " + title + ".", "It is not transferable. If found, please", "return it to the school."]
       .forEach((line, i) => text(line, 50, 220 + i * 38, 26, NAVY, 610, 700));
-    // Clearly separated lost-card contact panel on the reverse side
-    x.fillStyle = "#eef3ff"; x.fillRect(48, 312, 610, 88);
-    x.strokeStyle = GOLD; x.lineWidth = 3; x.strokeRect(48, 312, 610, 88);
-    text("IF THIS CARD IS LOST AND FOUND, PLEASE CALL:", 68, 345, 19, BLUE, 570, 900);
-    text(school.contactNumber || "[SCHOOL CONTACT NUMBER]", 68, 381, 31, NAVY, 570, 900);
+    // Clearly separated lost-card instructions and school contact panel
+    x.fillStyle = "#eef3ff"; x.fillRect(48, 295, 610, 140);
+    x.strokeStyle = GOLD; x.lineWidth = 3; x.strokeRect(48, 295, 610, 140);
+    text("SCHOOL PHONE NUMBER", 68, 330, 20, BLUE, 570, 900);
+    text(school.contactNumber || "[SCHOOL PHONE NUMBER]", 68, 370, 27, NAVY, 570, 900);
+    text("REACH OUT ON WHATSAPP", 68, 411, 19, BLUE, 570, 900);
     text("DATE ISSUED", 50, 435, 18, BLUE, 250, 700); text(day(p.issued), 50, 468, 27, NAVY, 250, 800);
     text("EXPIRY DATE", 340, 435, 18, BLUE, 250, 700); text(day(p.expiry), 340, 468, 27, NAVY, 250, 800);
     const sos = [p.emergency && "Emergency: " + p.emergency, p.blood && "Blood group: " + p.blood].filter(Boolean).join("   ");
