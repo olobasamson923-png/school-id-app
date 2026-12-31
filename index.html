@@ -510,25 +510,56 @@ async function drawCard(side, p, school, qr) {
     text(staff ? "STAFF ID CARD" : "STUDENT ID CARD", 165, 521, 22, "#fff", 220, 800, "center");
     text(words, 505, 619, 23, "#fff", 950, 700, "center");
   } else {
-    ["This card is the property of " + title + ".", "It is not transferable. If found, please", "return it to the school."]
-      .forEach((line, i) => text(line, 50, 220 + i * 38, 26, NAVY, 610, 700));
-    // School contact details: larger sentence and phone number, without a surrounding box
-    text("Reach out to the school on:", 50, 345, 22, BLUE, 610, 800);
-    text(school.contactNumber || "[SCHOOL PHONE NUMBER]", 50, 395, 25, NAVY, 610, 900);
-    text("DATE ISSUED", 50, 435, 18, BLUE, 250, 700); text(day(p.issued), 50, 468, 27, NAVY, 250, 800);
-    text("EXPIRY DATE", 340, 435, 18, BLUE, 250, 700); text(day(p.expiry), 340, 468, 27, NAVY, 250, 800);
-    const sos = [p.emergency && "Emergency: " + p.emergency, p.blood && "Blood group: " + p.blood].filter(Boolean).join("   ");
-    if (sos) text(sos, 50, 505, 18, NAVY, 610, 800);
-    if (p.code) text(p.code, 833, 558, 25, NAVY, 280, 900, "center");
-    fit(stamp, 70, 500, 180, 58); fit(head, 270, 500, 180, 58);
-    x.fillStyle = NAVY; x.fillRect(70, 560, 380, 2);
-    text("Headteacher's signature & stamp", 260, 578, 16, NAVY, 380, 800, "center");
-    x.save(); x.shadowColor = "#0b1a3a40"; x.shadowBlur = 24; x.shadowOffsetY = 10;
-    x.fillStyle = blend(693, 195, 973, 475, "#ffe58a", "#f2b705", "#c48a00"); x.fillRect(693, 195, 280, 280); x.restore();
-    x.fillStyle = "#fff"; x.fillRect(701, 203, 264, 264);
-    if (qr) x.drawImage(qr, 713, 215, 240, 240);
-    text("SCAN TO VERIFY", 833, 520, 26, NAVY, 280, 900, "center");
-    text(title.toUpperCase() + " DIGITAL CARD", 505, 619, 23, "#fff", 950, 700, "center");
+    // Back side redesigned to match the supplied Brilliant School reference.
+    // Keep all personal and school details dynamic so each generated card is unique.
+    ["This card is the property of " + title + ".",
+     "It is not transferable. If found, please",
+     "return it to the school."]
+      .forEach((line, i) => text(line, 42, 220 + i * 38, 26, NAVY, 615, 800));
+
+    // School contact banner with a WhatsApp-style green phone symbol.
+    x.save();
+    x.fillStyle = NAVY;
+    x.beginPath(); x.roundRect(40, 322, 590, 56, 25); x.fill();
+    circle(88, 350, 25, "#18bd58");
+    x.strokeStyle = "#fff"; x.lineWidth = 5; x.lineCap = "round";
+    x.beginPath();
+    x.arc(88, 350, 13, .65, 5.25);
+    x.stroke();
+    x.beginPath(); x.moveTo(79, 359); x.lineTo(75, 365); x.lineTo(86, 362); x.stroke();
+    text("Reach out to the school on:", 130, 363, 28, "#fff", 475, 900);
+    x.restore();
+
+    text(school.contactNumber || "[SCHOOL CONTACT NUMBER]", 335, 424, 38, NAVY, 570, 900, "center");
+
+    // Issue and expiry dates.
+    text("DATE ISSUED", 48, 440, 20, BLUE, 250, 900);
+    text(day(p.issued), 48, 477, 30, NAVY, 260, 900);
+    x.fillStyle = BLUE; x.fillRect(337, 420, 3, 66);
+    text("EXPIRY DATE", 385, 440, 20, BLUE, 250, 900);
+    text(day(p.expiry), 385, 477, 30, NAVY, 250, 900);
+
+    const sos = p.emergency ? "Emergency: " + p.emergency : "";
+    if (sos) text(sos, 48, 510, 21, NAVY, 590, 900);
+
+    // School stamp and headteacher signature, when configured in School Settings.
+    fit(stamp, 58, 525, 130, 36);
+    fit(head, 230, 510, 230, 48);
+    x.fillStyle = NAVY; x.fillRect(220, 560, 390, 2);
+    text("Headteacher's signature & stamp", 415, 580, 16, NAVY, 390, 800, "center");
+
+    // Single QR code in a gold security frame.
+    x.save(); x.shadowColor = "#0b1a3a40"; x.shadowBlur = 20; x.shadowOffsetY = 7;
+    x.fillStyle = GOLD; x.beginPath(); x.roundRect(693, 190, 280, 280, 18); x.fill(); x.restore();
+    x.fillStyle = "#fff"; x.fillRect(702, 199, 262, 262);
+    if (qr) x.drawImage(qr, 714, 211, 238, 238);
+    x.save();
+    x.fillStyle = NAVY; x.beginPath(); x.roundRect(708, 490, 250, 46, 22); x.fill();
+    text("SCAN TO VERIFY", 833, 522, 25, "#fff", 230, 900, "center");
+    x.restore();
+    if (p.code) text(p.code, 833, 570, 25, NAVY, 280, 900, "center");
+
+    text(title.toUpperCase() + " DIGITAL CARD", 505, 628, 23, "#fff", 950, 900, "center");
   }
   return c;
 }
