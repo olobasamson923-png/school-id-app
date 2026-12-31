@@ -28,16 +28,6 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 #busy i{width:56px;height:56px;border-radius:50%;border:6px solid #ffffff40;border-top-color:var(--gold);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #msg:not(:empty){position:sticky;top:0;z-index:5;background:#fff3cd;padding:10px;border-radius:6px}
-
-.login-panel{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 12px 34px #14284b18;margin:14px 0 20px}
-.login-brand{background:linear-gradient(135deg,#fff,#f2f6ff);padding:12px;text-align:center}
-.login-brand img{display:block;width:100%;max-height:245px;object-fit:contain;border-radius:10px}
-.login-copy{padding:4px 20px 18px;text-align:center}
-.login-copy h2{margin:8px 0 2px;font-size:1.55rem;color:var(--ink)}
-.login-copy p{margin:0;color:#536581}
-.login-fields{padding:0 20px 20px}
-.login-fields button{margin-top:10px}
-.remove-image{background:#9b2635!important;color:#fff!important;margin-top:3px}
 </style>
 </head>
 <body>
@@ -46,5 +36,765 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 <div id="busy" role="status" hidden><i></i><span id="busyText"></span></div>
 <p id="msg" role="status"></p>
 <section id="verify" hidden></section>
-<section id="login" class="login-panel">
-  <div class="login-brand"><img src="data:image/png;base64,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
+<section id="login">
+  <input id="email" type="email" placeholder="Admin email">
+  <input id="password" type="password" placeholder="Password">
+  <button id="loginBtn">Log in</button>
+</section>
+<section id="dash" hidden>
+  <details>
+    <summary>Add a student or staff</summary>
+    <select id="school"></select>
+    <select id="cardType"><option value="Student">STUDENT</option><option value="Staff">STAFF</option></select>
+    <input id="surname" placeholder="Surname">
+    <input id="givenName" placeholder="Given name">
+    <input id="otherName" placeholder="Other name (if any)">
+    <input id="admissionNumber" placeholder="ID number (leave blank to create automatically)">
+    <div id="class"></div>
+    <select id="gender"><option value="">Gender</option><option>MALE</option><option>FEMALE</option></select>
+    <input id="dateOfBirth" placeholder="Date of birth (DD/MM/YYYY)">
+    <div id="studentPhone"></div>
+    <label>Photo <input id="photo" type="file" accept="image/*"></label>
+    <button id="addBtn">Add</button>
+  </details>
+  <details>
+    <summary>School logo, stamp and signature</summary>
+    <input id="newName" placeholder="New school name" maxlength="50">
+    <input id="newCode" placeholder="School abbreviation (e.g. ZGA)" maxlength="10" autocapitalize="characters">
+    <input id="newMotto" placeholder="New school motto (optional)" maxlength="60">
+    <input id="newValues" placeholder="Words at the bottom of the card (optional)" maxlength="60">
+    <input id="newSchoolContact" type="tel" placeholder="School contact number (optional)" maxlength="30">
+    <button id="newSchoolBtn">Add new school</button>
+    <label>School settings are for <select id="schoolPick"></select></label>
+    <label>School contact number (shown on card back) <input id="schoolContact" type="tel" placeholder="e.g. +250 788 888 998" maxlength="30"></label>
+    <label>School logo <input id="logo" type="file" accept="image/*"></label>
+    <label>School stamp <input id="stamp" type="file" accept="image/*"></label>
+    <label>Headteacher's signature <input id="headSign" type="file" accept="image/*"></label>
+    <button id="schoolBtn">Save school images</button>
+  </details>
+  <details>
+    <summary>Certificates</summary>
+    <label>Academic year <input id="certYear" type="number"></label>
+    <button id="certAllBtn">Download certificates for all students shown</button>
+  </details>
+  <input id="search" placeholder="Search by name or admission number">
+  <select id="section"><option value="">All sections</option><option value="NURSERY SECTION">NURSERY SECTION</option><option value="LOWER PRIMARY">LOWER PRIMARY (P1 to P3)</option><option value="UPPER PRIMARY">UPPER PRIMARY (P4 to P7)</option></select>
+  <div id="list"></div>
+  <button id="attendanceBtn">Download today's staff attendance</button>
+  <button id="logoutBtn">Log out</button>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+// ===== DEFAULT / MAIN SCHOOL DETAILS =====
+const SCHOOL_NAME = "Brilliant School";
+const SCHOOL_CODE = "BS";
+const MOTTO = "Knowledge is Power";
+const VALUES = "DISCIPLINE  •  QUALITY  •  HARDWORKING";
+// ============================================
+const $ = id => document.getElementById(id);
+document.title = document.querySelector("header h1").textContent = SCHOOL_NAME + " Digital ID";
+const say = text => $("msg").textContent = text;
+if (!window.firebase) { say("Couldn't load Firebase. Check your internet and reload."); throw new Error("Firebase not loaded"); }
+firebase.initializeApp({
+  apiKey: "AIzaSyCDa6Ks6yvZkd4tLkbaYvpBGOmmlwLavJc",
+  authDomain: "brilliant-school-digital-id.firebaseapp.com",
+  projectId: "brilliant-school-digital-id",
+  storageBucket: "brilliant-school-digital-id.firebasestorage.app",
+  messagingSenderId: "579224697040",
+  appId: "1:579224697040:web:e7a430d732bf33a438c6d5"
+});
+const auth = firebase.auth(), db = firebase.firestore();
+let schools = {};
+let schoolCodes = {};
+const schoolDoc = id => db.collection("verify").doc(id ? "school-" + id : "school");
+const schoolName = id => schools[id] || SCHOOL_NAME;
+function fillSchools(select, value = select.value) {
+  select.replaceChildren(new Option(SCHOOL_NAME, ""), ...Object.entries(schools).map(([id, name]) => new Option(name, id)));
+  select.value = value;
+}
+const FIELDS = [["surname","Surname"],["givenName","Given name"],["otherName","Other name"],["cardType","Type"],["admissionNumber","ID number"],["class","Class / dept"],["gender","Gender"],["dateOfBirth","Date of birth"],["studentPhone","Phone"],["school","School"]];
+// Matches old names like "Admission number" or "Studentname" too
+const clean = k => k.toLowerCase().replace(/[^a-z]/g, "");
+let students = [];
+const editing = new URLSearchParams(location.search).get("edit");
+// Nursery, Lower (P1-P3) or Upper (P4-P7), worked out from the class
+function sectionOf(group = "") {
+  if (/nursery|baby|middle|top/i.test(group)) return "NURSERY SECTION";
+  const m = group.match(/\b(?:p|primary)\s*\.?\s*([1-7])(?!\d)/i);
+  return m ? (m[1] <= 3 ? "LOWER PRIMARY" : "UPPER PRIMARY") : "";
+}
+const personSection = s => sectionOf(s.cardtype === "Staff" ? s.classled : s["class"]);
+// Surname in capitals; given and other names exactly as typed
+function nameParts(surname, given, other, full) {
+  if (!surname && !given && !other) {
+    const w = String(full || "").trim().split(/\s+/);
+    [surname, given, other] = [w[0], w[1] || "", w.slice(2).join(" ")];
+  }
+  return [(surname || "").trim().toUpperCase(), (given || "").trim(), (other || "").trim()];
+}
+const partsOf = s => nameParts(s.surname, s.givenname, s.othername, s.studentname);
+const fullName = v => nameParts(v.surname, v.givenName, v.otherName).filter(Boolean).join(" ");
+const splitPhones = v => String(v || "").split(/[\/,;]+/).map(n => n.trim()).filter(Boolean);
+// Up to 3 phone boxes; saved together as "number / number"
+function phoneList(value, hint = "Phone number", more = "+ Add another number", type = "tel") {
+  const wrap = document.createElement("div");
+  const add = button(more, () => input(""));
+  add.type = "button";
+  function input(v) {
+    const i = document.createElement("input"); i.type = type; i.value = v; i.placeholder = hint;
+    add.before(i); add.hidden = wrap.querySelectorAll("input").length >= 3;
+  }
+  wrap.append(add);
+  (splitPhones(value).length ? splitPhones(value) : [""]).forEach(input);
+  wrap.read = () => [...wrap.querySelectorAll("input")].map(i => i.value.trim()).filter(Boolean).join(" / ");
+  return wrap;
+}
+
+// Staff can have up to 3 departments; students have one class
+function deptList(value, typeSelect) {
+  const list = phoneList(value, "Class or department", "+ Add another department", "text");
+  const add = list.querySelector("button");
+  const toggle = () => add.style.display = typeSelect.value === "Staff" ? "" : "none";
+  typeSelect.addEventListener("change", toggle); toggle();
+  return list;
+}
+
+function show() {
+  const q = $("search").value.toLowerCase();
+  const found = students.filter(s => (s.studentname + " " + s.admissionnumber).toLowerCase().includes(q)
+    && (!$("section").value || personSection(s) === $("section").value));
+  $("list").replaceChildren(...found.map(s => {
+    const card = document.createElement("article"); card.className = "id";
+    const h = document.createElement("h2"); h.textContent = partsOf(s).filter(Boolean).join(" ") || "No name";
+    const dl = document.createElement("dl");
+    FIELDS.slice(3).forEach(([key, label]) => {
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = label; dd.textContent = (key === "gender" || key === "cardType" ? (s[clean(key)] || "").toUpperCase() : s[clean(key)]) || "-"; if (key === "school") dd.textContent = schoolName(s.school); dl.append(dt, dd);
+    });
+    if (personSection(s)) dl.insertAdjacentHTML("beforeend", "<dt>Section</dt><dd>" + personSection(s) + "</dd>");
+    if (s.photo) card.append(photoEl(s.photo));
+    card.append(h, dl);
+    const qr = document.createElement("div"); qr.className = "qr";
+    card.append(editForm(s),
+      button(s.verifytoken ? "Show QR code" : "Create QR code", () => run(async () => {
+        if (!s.verifytoken) await publish(s);
+        const fresh = students.find(x => x.ref.id === s.ref.id);
+        drawQR(document.getElementById("qr-" + s.ref.id), fresh);
+      })),
+      button(s.active === "false" ? "Reactivate ID" : "Deactivate ID", () => {
+        const off = s.active === "false";
+        if (off || confirm("Deactivate the ID of " + s.studentname + "?")) run(() => publish(s, { active: off }));
+      }),
+      qr);
+    qr.before(button("View ID card", () => run(async () => {
+      await publish(s);
+      const fresh = students.find(x => x.ref.id === s.ref.id);
+      location.href = "?v=" + fresh.verifytoken;
+    })));
+    qr.id = "qr-" + s.ref.id;
+    if (s.cardtype !== "Staff") card.append(certBox(s));
+    return card;
+  }));
+  if (!found.length) $("list").textContent = students.length ? "No match found." : "No records yet. Add one above.";
+}
+
+// Once saved, the logo and stamp are locked so they stay the same on every card
+async function lockSchool() {
+  const main = await schoolDoc("").get({ source: "server" });
+  schools = (main.exists && main.data().schools) || {};
+  schoolCodes = (main.exists && main.data().schoolCodes) || {};
+  fillSchools($("school")); fillSchools($("schoolPick"));
+  const id = $("schoolPick").value;
+  const d = id ? await schoolDoc(id).get({ source: "server" }) : main;
+  for (const k of ["logo", "stamp"]) $(k).parentElement.hidden = !!(d.exists && d.data()[k]);
+  $("schoolContact").value = (d.exists && d.data().contactNumber) || "";
+}
+async function load() {
+  await lockSchool();
+  const snap = await db.collection("STUDENTS").get();
+  students = snap.docs.map(d => {
+    const s = { studentname: "", admissionnumber: "", ref: d.ref, raw: d.data() };
+    for (const [k, v] of Object.entries(d.data())) s[clean(k)] = String(v);
+    return s;
+  });
+  students.sort((a, b) => a.studentname.localeCompare(b.studentname));
+  show();
+}
+
+function photoEl(src) {
+  const img = document.createElement("img"); img.className = "photo"; img.src = src; img.alt = "Photo"; return img;
+}
+function button(text, action) {
+  const b = document.createElement("button"); b.textContent = text; b.onclick = action; return b;
+}
+const busy = text => { $("busy").hidden = !text; $("busyText").textContent = text || ""; };
+async function run(task, label = "Please wait...") {
+  busy(label);
+  say("Please wait...");
+  try { await task(); if ($("msg").textContent === "Please wait...") say(""); }
+  catch (e) { say("Something went wrong: " + e.message); }
+  finally { busy(""); }
+}
+// Makes the photo small enough to save inside the database
+async function shrink(file) {
+  if (!file) return "";
+  const img = await createImageBitmap(file);
+  const c = document.createElement("canvas"); c.width = 240; c.height = 284;
+  const r = Math.max(c.width / img.width, c.height / img.height);
+  c.getContext("2d").drawImage(img, (c.width - img.width * r) / 2, (c.height - img.height * r) / 2, img.width * r, img.height * r);
+  return c.toDataURL("image/jpeg", 0.75);
+}
+// Keeps the whole image (for logo, stamp and signatures)
+async function fit(file) {
+  if (!file) return "";
+  const img = await createImageBitmap(file);
+  const r = Math.min(1, 360 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = img.width * r; c.height = img.height * r;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+// Student numbering remains unchanged. Staff numbering uses each school's abbreviation.
+function nextCode(type, schoolId = "") {
+  const year = new Date().getFullYear();
+  if (type === "Staff") {
+    const code = (schoolId && schools[schoolId] ? (schoolCodes[schoolId] || "") : SCHOOL_CODE).toUpperCase();
+    const prefix = code + "-";
+    const used = students.filter(s => s.cardtype === "Staff" && (s.school || "") === schoolId && s.admissionnumber.startsWith(prefix) && s.admissionnumber.endsWith("-" + year))
+      .map(s => parseInt(s.admissionnumber.slice(prefix.length).split("-")[0], 10) || 0);
+    return code ? `${code}${String(Math.max(0, ...used) + 1).padStart(3, "0")}-${year}` : "Set school abbreviation";
+  }
+  const start = "STU-" + year + "-";
+  const used = students.filter(s => s.admissionnumber.startsWith(start)).map(s => parseInt(s.admissionnumber.slice(start.length), 10) || 0);
+  return start + String(Math.max(0, ...used) + 1).padStart(3, "0");
+}
+// Atomic counter stored in the school's Firestore document prevents duplicate staff numbers.
+async function allocateStaffCode(schoolId = "") {
+  const ref = schoolDoc(schoolId), year = new Date().getFullYear();
+  const code = (schoolId ? (schoolCodes[schoolId] || "") : SCHOOL_CODE).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!code) throw new Error("Set this school's abbreviation before registering staff.");
+  return db.runTransaction(async tx => {
+    const snap = await tx.get(ref), data = snap.exists ? snap.data() : {};
+    const counters = data.staffCounters || {};
+    const key = String(year);
+    const existingMax = students.filter(s => s.cardtype === "Staff" && (s.school || "") === schoolId && s.admissionnumber.startsWith(code) && s.admissionnumber.endsWith("-" + year))
+      .reduce((m,s) => Math.max(m, parseInt(s.admissionnumber.slice(code.length).split("-")[0],10) || 0), 0);
+    const sequence = Math.max(Number(counters[key]) || 0, existingMax) + 1;
+    tx.set(ref, { staffCounters: { ...counters, [key]: sequence }, abbreviation: code }, { merge: true });
+    return `${code}${String(sequence).padStart(3,"0")}-${year}`;
+  });
+}
+function editForm(s) {
+  const box = document.createElement("details"), title = document.createElement("summary");
+  title.textContent = "✏️ Edit information"; box.append(title);
+  const inputs = {};
+  FIELDS.forEach(([key, text]) => {
+    const l = document.createElement("label"); l.textContent = text;
+    const i = document.createElement(["cardType", "gender", "school"].includes(key) ? "select" : "input");
+    if (key === "school") fillSchools(i, s.school || "");
+    else if (i.tagName === "SELECT") (key === "gender" ? ["", "MALE", "FEMALE"] : ["Student", "Staff"]).forEach(v => i.add(new Option(v ? v.toUpperCase() : "Gender", v)));
+    if (key !== "school") i.value = key === "gender" ? (s.gender || "").toUpperCase() : s[clean(key)] || (key === "cardType" ? "Student" : "");
+    if (key === "studentPhone") { const phones = phoneList(s.studentphone); inputs[key] = phones; box.append("Phone numbers", phones); return; }
+    if (key === "class") { const depts = deptList(s["class"], inputs.cardType); inputs[key] = depts; box.append("Class / departments", depts); return; }
+    const part = ["surname", "givenName", "otherName"].indexOf(key);
+    if (part > -1) i.value = partsOf(s)[part];
+    inputs[key] = i; l.append(i); box.append(l);
+  });
+  const field = (text, type, value = "") => {
+    const l = document.createElement("label"), i = document.createElement("input");
+    l.textContent = text; i.type = type;
+    if (type === "file") i.accept = "image/*"; else i.value = value;
+    l.append(i); box.append(l); return i;
+  };
+  const position = field("Job title (staff only)", "text", s.position);
+  const classled = field("Class teacher of (staff only, e.g. P4 Light)", "text", s.classled);
+  position.maxLength = 40; classled.maxLength = 30;
+  const issued = field("Date issued", "date", s.issued), expiry = field("Expiry date", "date", s.expiry);
+  const emergency = field("Emergency contact (optional, visible to anyone who scans)", "text", s.emergency);
+  const blood = field("Blood group (only with consent, visible to anyone who scans)", "text", s.blood);
+  emergency.maxLength = 40; blood.maxLength = 3;
+  const photo = field("Add or change photo", "file"), signature = field("Holder's signature", "file");
+  if (s.photo) box.append(button("Remove photo", () => {
+    if (confirm("Remove this photo?")) run(() => publish(s, { photo: "" }));
+  }));
+  box.open = !!editing && s.verifytoken === editing;
+  box.append(
+    button("Generate new ID number", () => run(async () => {
+      const schoolId = inputs.school.value || "";
+      inputs.admissionNumber.value = inputs.cardType.value === "Staff" ? await allocateStaffCode(schoolId) : nextCode("Student", schoolId);
+    }, "Generating ID number...")),
+    button("Save changes", () => run(async () => {
+      const values = {};
+      FIELDS.forEach(([k]) => values[k] = k === "studentPhone" || k === "class" ? inputs[k].read() : inputs[k].value.trim());
+      const changes = { position: position.value.trim(), classled: classled.value.trim(), issued: issued.value, expiry: expiry.value, emergency: emergency.value.trim(), blood: blood.value.trim().toUpperCase() };
+      if (photo.files[0]) changes.photo = await shrink(photo.files[0]);
+      if (signature.files[0]) changes.signature = await fit(signature.files[0]);
+      if (!values.surname) return say("Enter the surname.");
+      values.studentName = fullName(values);
+      if (!values.admissionNumber) values.admissionNumber = values.cardType === "Staff" ? await allocateStaffCode(values.school || "") : nextCode("Student", values.school || "");
+      if (students.some(o => o.ref.id !== s.ref.id && o.admissionnumber === values.admissionNumber)) return say("That ID number is already used.");
+      // Drop old spellings of the same fields so they can't override the new values
+      const names = ["studentname", ...FIELDS.map(([k]) => clean(k))];
+      const data = Object.fromEntries(Object.entries(s.raw).filter(([k]) => !names.includes(clean(k))));
+      await s.ref.set({ ...data, ...values });
+      await load();
+      await publish(students.find(x => x.ref.id === s.ref.id), changes);
+      say("Saved.");
+    }, "Saving changes...")));
+  return box;
+}
+// Saves the private record and the small public one that the QR code shows
+async function publish(s, changes = {}) {
+  const token = s.verifytoken || db.collection("verify").doc().id;
+  const photo = changes.photo ?? s.photo ?? "";
+  const active = changes.active ?? s.active !== "false";
+  const batch = db.batch();
+  const extra = {};
+  ["issued", "expiry", "signature", "position", "classled", "emergency", "blood"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
+  batch.update(s.ref, { verifyToken: token, photo, active, ...extra });
+  batch.set(db.collection("verify").doc(token), {
+    name: s.studentname, surname: s.surname || "", given: s.givenname || "", other: s.othername || "", type: s.cardtype || "Student", group: s["class"] || "", school: s.school || "", photo, active,
+    number: s.admissionnumber || "", gender: s.gender || "", birth: s.cardtype === "Staff" ? "" : s.dateofbirth || "",
+    phone: s.cardtype === "Staff" ? s.studentphone || "" : "", ...extra
+  });
+  await batch.commit();
+  await load();
+}
+function drawQR(box, s) {
+  const temp = document.createElement("div");
+  new QRCode(temp, { text: location.origin + location.pathname + "?v=" + s.verifytoken, width: 500, height: 500, correctLevel: QRCode.CorrectLevel.M });
+  const c = document.createElement("canvas"); c.width = c.height = 580;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 580, 580);
+  x.drawImage(temp.querySelector("canvas"), 40, 40);
+  const img = document.createElement("img"); img.className = "code"; img.src = c.toDataURL(); img.alt = "QR code";
+  const link = document.createElement("a"); link.href = img.src; link.textContent = "Download QR code";
+  link.download = (s.admissionnumber || "id").replace(/[^a-z0-9]+/gi, "-") + "-qr.png";
+  box.replaceChildren(img, link);
+}
+
+// Draws one side of the card at print quality (1011 x 638 = 85.6 x 54 mm at 300 dpi)
+const FONT = "Montserrat, system-ui, sans-serif", NAVY = "#0b1a3a", BLUE = "#1f4592", GOLD = "#f2b705";
+function loadImg(src) {
+  return new Promise(done => {
+    if (!src) return done(null);
+    const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src;
+  });
+}
+async function drawCard(side, p, school, qr) {
+  const [logo, photo, holder, stamp, head] = await Promise.all([school.logo, p.photo, p.signature, school.stamp, school.headSign].map(loadImg));
+  const c = document.createElement("canvas"); c.width = 1011; c.height = 638;
+  const title = school.name || SCHOOL_NAME, motto = school.name ? school.motto || "" : MOTTO, words = school.name ? school.values || "" : VALUES;
+  const x = c.getContext("2d"), staff = p.type === "Staff";
+  const text = (t, left, top, size, color, max = 900, weight = 800, align = "left") => {
+    x.fillStyle = color; x.textAlign = align;
+    do { x.font = weight + " " + size + "px " + FONT; } while (x.measureText(t).width > max && --size > 12);
+    x.fillText(t, left, top, max);
+  };
+  const shape = (color, ...points) => {
+    x.fillStyle = color; x.beginPath(); points.forEach(([a, b]) => x.lineTo(a, b)); x.fill();
+  };
+  const fit = (img, left, top, w, h, blend = "multiply") => {
+    if (!img) return;
+    const r = Math.min(w / img.width, h / img.height);
+    x.save(); x.globalCompositeOperation = blend;
+    x.drawImage(img, left + (w - img.width * r) / 2, top + (h - img.height * r) / 2, img.width * r, img.height * r);
+    x.restore();
+  };
+  const circle = (a, b, r, color) => { x.fillStyle = color; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
+  const day = v => v ? v.split("-").reverse().join("/") : "-";
+
+  // background with fine security-style lines
+  const blend = (x0, y0, x1, y1, ...colors) => {
+    const g = x.createLinearGradient(x0, y0, x1, y1);
+    colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color)); return g;
+  };
+  const glow = (a, b, r, color) => {
+    const g = x.createRadialGradient(a, b, 0, a, b, r);
+    g.addColorStop(0, color); g.addColorStop(1, color.slice(0, 7) + "00");
+    x.fillStyle = g; x.fillRect(a - r, b - r, r * 2, r * 2);
+  };
+  const metal = (x0, x1) => blend(x0, 0, x1, 0, "#d99a00", "#ffd75a", "#f2b705", "#ffe58a", "#d99a00");
+  x.fillStyle = blend(0, 160, 1011, 576, "#ffffff", "#f7f9fe", "#e6edfa"); x.fillRect(0, 0, 1011, 638);
+  glow(980, 200, 380, "#3b6fd42e"); glow(40, 570, 330, "#f2b70533");
+  x.strokeStyle = "#1f459212"; x.lineWidth = 1.5;
+  for (let r = 40; r < 700; r += 14) { x.beginPath(); x.arc(1011, 638, r, 0, 7); x.stroke(); }
+  x.save(); x.globalAlpha = .07; fit(logo, 370, 210, 330, 330); x.restore();
+
+  // wavy lines unique to this ID number
+  let seed = [...String(p.number || p.name)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  x.strokeStyle = "#1f459226"; x.lineWidth = 1;
+  for (let n = 0; n < 9; n++) {
+    const y = 180 + rand() * 370, a = 8 + rand() * 30, f = .008 + rand() * .025, shift = rand() * 7;
+    x.beginPath();
+    for (let i = 0; i <= 1011; i += 6) x.lineTo(i, y + a * Math.sin(i * f + shift));
+    x.stroke();
+  }
+
+  // header
+  x.fillStyle = blend(0, 0, 1011, 150, "#071230", "#14295c", "#2a5ab8"); x.fillRect(0, 0, 1011, 150);
+  x.save(); x.beginPath(); x.rect(0, 0, 1011, 150); x.clip();
+  glow(720, 0, 320, "#6f9cff55"); glow(95, 80, 150, "#ffffff30");
+  x.fillStyle = blend(0, 90, 1011, 150, "#ffffff00", "#ffffff1f");
+  x.beginPath(); x.moveTo(0, 150); x.bezierCurveTo(330, 100, 650, 185, 1011, 90); x.lineTo(1011, 150); x.fill();
+  x.restore();
+  x.fillStyle = metal(0, 1011); x.fillRect(0, 150, 1011, 10);
+  shape("#ffffff14", [760, 0], [860, 0], [770, 150], [670, 150]);
+  shape("#f2b70555", [900, 0], [950, 0], [860, 150], [810, 150]);
+  circle(95, 80, 62, "#fff");
+  x.save(); x.beginPath(); x.arc(95, 80, 58, 0, 7); x.clip(); fit(logo, 41, 26, 108, 108); x.restore();
+  // Authenticity label displayed on both sides of every generated ID card
+  x.save();
+  x.fillStyle = "#f2b705";
+  x.strokeStyle = "#fff1b8";
+  x.lineWidth = 2;
+  x.beginPath(); x.roundRect(755, 16, 235, 34, 9); x.fill(); x.stroke();
+  text("GENUINE DIGITAL CARD", 872, 39, 15, NAVY, 220, 900, "center");
+  x.restore();
+  text(title.toUpperCase(), 180, 82, 60, "#fff", 800, 900);
+  text(motto, 182, 124, 28, GOLD, 800, 700);
+
+  // footer
+  x.fillStyle = blend(0, 582, 1011, 638, "#071230", "#1f4592", "#071230"); x.fillRect(0, 582, 1011, 56);
+  x.fillStyle = metal(0, 1011); x.fillRect(0, 576, 1011, 6);
+
+  // microtext on the gold lines
+  const micro = (top, size) => {
+    x.font = "700 " + size + "px " + FONT; x.fillStyle = NAVY; x.textAlign = "left";
+    x.fillText((title.toUpperCase() + " • ").repeat(60), 0, top);
+  };
+  micro(158, 7); micro(581, 5);
+
+  if (side === "front") {
+    if (photo) { x.save(); x.globalAlpha = .16; x.drawImage(photo, 866, 268, 115, 136); x.restore(); }
+    x.save(); x.shadowColor = "#0b1a3a55"; x.shadowBlur = 22; x.shadowOffsetY = 8;
+    circle(165, 335, 132, blend(40, 210, 290, 460, "#ffe58a", "#f2b705", "#c48a00")); x.restore(); circle(165, 335, 123, "#fff"); circle(165, 335, 118, "#dde4f0");
+    if (photo) {
+      x.save(); x.beginPath(); x.arc(165, 335, 118, 0, 7); x.clip();
+      const r = Math.max(236 / photo.width, 236 / photo.height);
+      x.drawImage(photo, 165 - photo.width * r / 2, 335 - photo.height * r / 2, photo.width * r, photo.height * r); x.restore();
+    } else text("PHOTO", 165, 345, 26, "#7a89a8", 200, 800, "center");
+    nameParts(p.surname, p.given, p.other, p.name).forEach((value, i) => {
+      const left = [335, 575, 800][i], width = [225, 210, 185][i];
+      text(["SURNAME", "GIVEN NAME", "OTHER NAME"][i], left, 193, 17, BLUE, width, 700);
+      text(value || "-", left, 232, 34, NAVY, width, 900);
+    });
+    const role = (staff ? p.position || "Staff Member" : "Student").toUpperCase();
+    x.font = "800 26px " + FONT;
+    x.fillStyle = metal(335, 980); x.fillRect(335, 248, Math.min(x.measureText(role).width + 36, 645), 44);
+    text(role, 353, 279, 26, NAVY, 610);
+    [[staff ? "STAFF NUMBER" : "ID NUMBER", p.number], [staff ? "DEPARTMENT" : "CLASS", p.group], ["GENDER", (p.gender || "").toUpperCase()], staff ? ["PHONE", p.phone] : ["DATE OF BIRTH", p.birth]].forEach(([label, value], i) => {
+      const left = i % 2 ? 660 : 335, top = i < 2 ? 340 : 425;
+      text(label, left, top, 19, BLUE, 300, 700);
+      const phones = label === "PHONE" || label === "DEPARTMENT" ? splitPhones(value) : [];
+      if (phones.length > 1) phones.slice(0, 3).forEach((n, j) => text(n, left, top + 26 + j * 22, 23, NAVY, 300, 800));
+      else text(value || "-", left, top + 36, 31, NAVY, 300, 800);
+    });
+    if (staff && p.classled) {
+      text("CLASS TEACHER OF", 660, 510, 19, BLUE, 300, 700);
+      text(p.classled, 660, 546, 31, NAVY, 300, 800);
+    }
+    if (!staff && sectionOf(p.group)) {
+      text("SECTION", 660, 510, 19, BLUE, 300, 700);
+      text(sectionOf(p.group), 660, 546, 31, NAVY, 300, 800);
+    }
+    fit(holder, 335, 478, 270, 66);
+    x.fillStyle = NAVY; x.fillRect(335, 545, 270, 2);
+    text("Holder's signature", 470, 568, 17, NAVY, 270, 700, "center");
+    x.fillStyle = blend(48, 488, 282, 538, "#071230", "#2a5ab8"); x.fillRect(48, 488, 234, 50);
+    text(staff ? "STAFF ID CARD" : "STUDENT ID CARD", 165, 521, 22, "#fff", 220, 800, "center");
+    text(words, 505, 619, 23, "#fff", 950, 700, "center");
+  } else {
+    ["This card is the property of " + title + ".", "It is not transferable. If found, please", "return it to the school."]
+      .forEach((line, i) => text(line, 50, 220 + i * 38, 26, NAVY, 610, 700));
+    // School contact details: larger sentence and phone number, without a surrounding box
+    text("Reach out to the school on:", 50, 345, 22, BLUE, 610, 800);
+    text(school.contactNumber || "[SCHOOL PHONE NUMBER]", 50, 395, 25, NAVY, 610, 900);
+    text("DATE ISSUED", 50, 435, 18, BLUE, 250, 700); text(day(p.issued), 50, 468, 27, NAVY, 250, 800);
+    text("EXPIRY DATE", 340, 435, 18, BLUE, 250, 700); text(day(p.expiry), 340, 468, 27, NAVY, 250, 800);
+    const sos = [p.emergency && "Emergency: " + p.emergency, p.blood && "Blood group: " + p.blood].filter(Boolean).join("   ");
+    if (sos) text(sos, 50, 505, 18, NAVY, 610, 800);
+    if (p.code) text(p.code, 833, 558, 25, NAVY, 280, 900, "center");
+    fit(stamp, 70, 500, 180, 58); fit(head, 270, 500, 180, 58);
+    x.fillStyle = NAVY; x.fillRect(70, 560, 380, 2);
+    text("Headteacher's signature & stamp", 260, 578, 16, NAVY, 380, 800, "center");
+    x.save(); x.shadowColor = "#0b1a3a40"; x.shadowBlur = 24; x.shadowOffsetY = 10;
+    x.fillStyle = blend(693, 195, 973, 475, "#ffe58a", "#f2b705", "#c48a00"); x.fillRect(693, 195, 280, 280); x.restore();
+    x.fillStyle = "#fff"; x.fillRect(701, 203, 264, 264);
+    if (qr) x.drawImage(qr, 713, 215, 240, 240);
+    text("SCAN TO VERIFY", 833, 520, 26, NAVY, 280, 900, "center");
+    text(title.toUpperCase() + " DIGITAL CARD", 505, 619, 23, "#fff", 950, 700, "center");
+  }
+  return c;
+}
+// Printed code, taken from the card's random token
+const cardCode = (token, title) => title.split(/\s+/).map(w => w[0]).join("").toUpperCase() + "-" + token.slice(0, 4).toUpperCase() + "-" + token.slice(4, 8).toUpperCase();
+function save(href, name) {
+  const a = document.createElement("a"); a.href = href; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+}
+
+// What anyone sees after scanning a card
+async function verify(token) {
+  $("login").hidden = true; $("verify").hidden = false; say("Checking ID...");
+  try {
+    const d = await db.collection("verify").doc(token).get({ source: "server" });
+    if (!d.exists) return say("NOT FOUND: this is not a valid school ID.");
+    const p = d.data();
+    const found = await schoolDoc(p.school).get();
+    const school = found.exists ? found.data() : {};
+    document.title = document.querySelector("header h1").textContent = (school.name || SCHOOL_NAME) + " Digital ID";
+    const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
+    p.code = cardCode(token, school.name || SCHOOL_NAME);
+    const temp = document.createElement("div");
+    new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+    const qr = temp.querySelector("canvas");
+    const front = await drawCard("front", p, school, qr), back = await drawCard("back", p, school, qr);
+    front.className = back.className = "side";
+
+    // Prominent authenticity banner shown immediately when the QR code is scanned.
+    const genuine = document.createElement("div");
+    genuine.textContent = "✓ GENUINE DIGITAL CARD";
+    genuine.setAttribute("role", "heading");
+    genuine.setAttribute("aria-level", "2");
+    genuine.style.cssText = "background:#f2b705;color:#0b1a3a;border:2px solid #d49a00;border-radius:10px;padding:13px 16px;margin:12px 0;text-align:center;font-weight:900;font-size:clamp(18px,4vw,24px);letter-spacing:.4px;box-shadow:0 3px 10px #14284b20";
+    const status = document.createElement("p"); status.className = "big";
+    status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ AUTHENTIC — VALID ID";
+    const file = (p.number || "id").replace(/[^a-z0-9]+/gi, "-") + "-card";
+    const image = button("⬇ Save ID card (image)", () => {
+      const all = document.createElement("canvas"); all.width = 1011; all.height = 1306;
+      const x = all.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 1011, 1306);
+      x.drawImage(front, 0, 0); x.drawImage(back, 0, 668);
+      save(all.toDataURL("image/png"), file + ".png");
+    });
+    const pdf = button("⬇ Save as PDF (for printing)", () => {
+      if (!window.jspdf) return say("Couldn't load the PDF tool. Reload and try again.");
+      const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: [85.6, 54] });
+      doc.addImage(front.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 85.6, 54);
+      doc.addPage([85.6, 54], "landscape");
+      doc.addImage(back.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 85.6, 54);
+      doc.save(file + ".pdf");
+    });
+    const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
+    $("verify").replaceChildren(genuine, status, code, front, back, image, pdf); say("");
+    // Only a logged-in admin sees the edit button
+    const stop = auth.onAuthStateChanged(async user => {
+      if (!user) return;
+      stop();
+      try {
+        if (!(await db.collection("admins").doc(user.uid).get()).exists) return;
+        if (p.type === "Staff" && p.active && !(p.expiry && p.expiry < today))
+          ["Sign in", "Sign out"].forEach(action => $("verify").append(button(action, () => run(async () => {
+            await db.collection("attendance").add({ token, number: p.number, name: p.name, action, at: firebase.firestore.FieldValue.serverTimestamp() });
+            say(p.name + ": " + action.toLowerCase() + " recorded at " + new Date().toLocaleTimeString());
+          }))));
+          $("verify").append(button("✏️ Edit this information", () => location.href = "?edit=" + token));
+      } catch (e) {}
+    });
+  } catch (e) { say("Couldn't check this ID. Check your internet and reload."); }
+}
+
+// ===== CERTIFICATES (A4 landscape) =====
+const LEVELS = [["Baby Class","#d6336c","BC"],["Middle Class","#e8590c","MC"],["Top Class","#7048e8","TC"],["Primary One","#1971c2","P1"],["Primary Two","#0c8599","P2"],["Primary Three","#2b8a3e","P3"],["Primary Four","#5c940d","P4"],["Primary Five","#a61e4d","P5"],["Primary Six","#364fc7","P6"],["Primary Seven","#8b1a1a","P7"]];
+function levelOf(group = "") {
+  const n = [/baby/i, /middle/i, /top/i].findIndex(r => r.test(group));
+  if (n > -1) return n;
+  const m = group.match(/\b(?:p|primary)\s*\.?\s*([1-7])(?!\d)/i);
+  return m ? 2 + Number(m[1]) : -1;
+}
+const DIRECTOR = "Dr. Emmanuel BYRINGIRO, PhD";
+async function drawCert(s, level, year) {
+  const found = await schoolDoc(s.school).get(), school = found.exists ? found.data() : {};
+  const holder = document.createElement("div");
+  new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+  const qr = holder.querySelector("canvas");
+  const [logo, stamp, head, photo] = await Promise.all([school.logo, school.stamp, school.headSign, s.photo].map(loadImg));
+  const [label, color, short] = LEVELS[level];
+  const c = document.createElement("canvas"); c.width = 2339; c.height = 1654;
+  const x = c.getContext("2d"), mid = 1169, SERIF = "Georgia, 'Times New Roman', serif", INK = "#14213d", GOLD2 = "#a8842c";
+  const text = (t, left, top, size, fill = INK, style = "", max = 1500) => {
+    x.fillStyle = fill; x.textAlign = "center";
+    do { x.font = style + " " + size + "px " + SERIF; } while (x.measureText(t).width > max && --size > 20);
+    x.fillText(t, left, top);
+  };
+  const line = (a, b, w, fill = GOLD2, h = 4) => { x.fillStyle = fill; x.fillRect(a - w / 2, b, w, h); };
+  const frame = (inset, width, stroke) => { x.lineWidth = width; x.strokeStyle = stroke; x.strokeRect(inset, inset, 2339 - inset * 2, 1654 - inset * 2); };
+  const image = (img, a, b, w, h) => {
+    if (!img) return;
+    const r = Math.min(w / img.width, h / img.height);
+    x.save(); x.globalCompositeOperation = "multiply";
+    x.drawImage(img, a - img.width * r / 2, b - img.height * r / 2, img.width * r, img.height * r); x.restore();
+  };
+  const paper = x.createRadialGradient(mid, 827, 200, mid, 827, 1500);
+  paper.addColorStop(0, "#fffdf5"); paper.addColorStop(1, "#f3e8c8");
+  x.fillStyle = paper; x.fillRect(0, 0, 2339, 1654);
+  x.save(); x.globalAlpha = .06; image(logo, mid, 850, 800, 800); x.restore();
+  frame(45, 34, INK); frame(78, 8, GOLD2); frame(100, 3, color); frame(114, 3, GOLD2);
+  // classic corner scrollwork
+  [[114, 114, 1, 1], [2225, 114, -1, 1], [114, 1540, 1, -1], [2225, 1540, -1, -1]].forEach(([a, b, dx, dy]) => {
+    x.save(); x.translate(a, b); x.scale(dx, dy); x.strokeStyle = GOLD2; x.lineWidth = 5;
+    [[210, 70], [140, 45]].forEach(([l, k]) => {
+      x.beginPath(); x.moveTo(12, l); x.bezierCurveTo(k, k, k, k, l, 12); x.stroke();
+    });
+    x.beginPath(); x.arc(38, 38, 16, 0, 7); x.fillStyle = color; x.fill(); x.stroke(); x.restore();
+  });
+  image(logo, 350, 360, 280, 280);
+  text(schoolName(s.school).toUpperCase(), mid, 330, 86, INK, "bold", 1300);
+  text(school.name ? school.motto || "" : MOTTO, mid, 395, 40, GOLD2, "italic");
+  text("Certificate of Completion", mid, 560, 112, color, "italic bold");
+  line(mid, 595, 800);
+  text("This is to certify that", mid, 710, 44, INK, "italic");
+  text(partsOf(s).filter(Boolean).join(" "), mid, 870, 100, INK, "bold", 1600);
+  line(mid, 900, 1300);
+  text("Registration No: " + s.admissionnumber, mid, 960, 40);
+  text("has successfully completed", mid, 1045, 44, INK, "italic");
+  text(label.toUpperCase(), mid, 1135, 78, color, "bold");
+  text("in the Academic Year " + year, mid, 1205, 42);
+  // photo (right) with QR code below it
+  x.fillStyle = "#fff"; x.fillRect(1839, 205, 300, 355); x.fillRect(1889, 580, 200, 200);
+  if (photo) x.drawImage(photo, 1839, 205, 300, 355); else text("PHOTO", 1989, 395, 40, "#888");
+  x.lineWidth = 8; x.strokeStyle = GOLD2; x.strokeRect(1839, 205, 300, 355); x.strokeRect(1889, 580, 200, 200);
+  x.drawImage(qr, 1901, 592, 176, 176);
+  text("Scan to verify student", 1989, 815, 28, INK, "italic", 300);
+  // seal
+  for (let i = 0; i < 40; i++) { x.fillStyle = GOLD2; x.beginPath(); x.arc(mid + 108 * Math.cos(i * Math.PI / 20), 1365 + 108 * Math.sin(i * Math.PI / 20), 13, 0, 7); x.fill(); }
+  x.beginPath(); x.arc(mid, 1365, 110, 0, 7); x.fill();
+  x.lineWidth = 4; x.strokeStyle = "#fff8dc"; x.beginPath(); x.arc(mid, 1365, 90, 0, 7); x.stroke();
+  text(short, mid, 1375, 68, "#fff", "bold"); text(String(year), mid, 1420, 32, "#fff");
+  line(560, 1400, 520, INK, 3); line(1779, 1400, 620, INK, 3);
+  text("Class Teacher", 560, 1450, 36);
+  image(head, 1830, 1335, 340, 125); image(stamp, 1580, 1315, 220, 160);
+  if (!school.name) text(DIRECTOR, 1779, 1450, 40, INK, "bold", 640);
+  text("School Director", 1779, 1500, 34, INK, "italic");
+  return c;
+}
+async function saveCerts(list, year, file) {
+  if (!window.jspdf) return say("Couldn't load the PDF tool. Reload and try again.");
+  if (!year) return say("Enter the academic year.");
+  if (!list.length) return say("No students with a nursery or primary class are shown.");
+  const bad = list.find(([s]) => !partsOf(s)[0] || !s.admissionnumber);
+  if (bad) return say("Add the name and registration number first: " + (bad[0].studentname || bad[0].admissionnumber || "a record with no name") + ". Open Edit information and save.");
+  const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  for (let i = 0; i < list.length; i++) {
+    busy("Making certificate " + (i + 1) + " of " + list.length + "...");
+    let person = list[i][0];
+    if (!person.verifytoken) {
+      const id = person.ref.id;
+      await publish(person);
+      person = students.find(o => o.ref.id === id);
+    }
+    const c = await drawCert(person, list[i][1], year);
+    if (i) doc.addPage("a4", "landscape");
+    doc.addImage(c.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, 297, 210);
+  }
+  doc.save(file + ".pdf");
+}
+function certBox(s) {
+  const box = document.createElement("details"), head = document.createElement("summary"), pick = document.createElement("select");
+  head.textContent = "🎓 Certificate";
+  pick.add(new Option("Choose level completed", -1));
+  LEVELS.forEach(([name], i) => pick.add(new Option(name, i)));
+  pick.value = levelOf(s["class"]);
+  box.append(head, pick, button("Download A4 certificate", () => run(async () => {
+    if (pick.value < 0) return say("Choose the level completed.");
+    await saveCerts([[s, +pick.value]], $("certYear").value.trim(), (s.admissionnumber || "student").replace(/[^a-z0-9]+/gi, "-") + "-certificate");
+  })));
+  return box;
+}
+$("certYear").value = new Date().getFullYear();
+$("certAllBtn").onclick = () => run(() => {
+  const q = $("search").value.toLowerCase();
+  const list = students.filter(s => s.cardtype !== "Staff" && s.active !== "false" && (s.studentname + " " + s.admissionnumber).toLowerCase().includes(q)
+    && (!$("section").value || personSection(s) === $("section").value) && levelOf(s["class"]) > -1).map(s => [s, levelOf(s["class"])]);
+  return saveCerts(list, $("certYear").value.trim(), "certificates-" + $("certYear").value.trim());
+});
+
+const scanned = new URLSearchParams(location.search).get("v");
+if (scanned) verify(scanned);
+else auth.onAuthStateChanged(async user => {
+  $("login").hidden = !!user; $("dash").hidden = true;
+  if (!user) return;
+  try {
+    const admin = await db.collection("admins").doc(user.uid).get();
+    if (!admin.exists) { await auth.signOut(); return say("This account is not an admin."); }
+    await load(); $("dash").hidden = false; say("");
+    document.querySelector("#list details[open]")?.scrollIntoView();
+  } catch (e) { $("login").hidden = false; say("Couldn't load students: " + e.message); }
+});
+
+$("loginBtn").onclick = async () => {
+  say("Logging in...");
+  try { await auth.signInWithEmailAndPassword($("email").value.trim(), $("password").value); }
+  catch (e) { say("Login failed: " + e.message); }
+};
+$("logoutBtn").onclick = async () => { await auth.signOut(); students = []; $("list").replaceChildren(); $("password").value = ""; say(""); };
+$("attendanceBtn").onclick = () => run(async () => {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const snap = await db.collection("attendance").where("at", ">=", start).orderBy("at").get();
+  if (snap.empty) return say("No sign-ins recorded today.");
+  const cell = v => '"' + String(v || "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const rows = snap.docs.map(d => d.data()).map(r => [r.number, r.name, r.action, r.at.toDate().toLocaleString()].map(cell).join(","));
+  save(URL.createObjectURL(new Blob([["ID number,Name,Action,Time", ...rows].join("\n")], { type: "text/csv" })), "attendance.csv");
+});
+$("search").oninput = show;
+$("section").onchange = show;
+let addPhones = phoneList("");
+$("studentPhone").append(addPhones);
+let addDepts = deptList("", $("cardType"));
+$("class").append(addDepts);
+$("schoolPick").onchange = () => run(lockSchool);
+$("newSchoolBtn").onclick = () => run(async () => {
+  const name = $("newName").value.trim(), code = $("newCode").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""), id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (!id) return say("Enter the school name.");
+  if (!code) return say("Enter the school's abbreviation, for example ZGA.");
+  if (code.length > 10) return say("The abbreviation must be 10 characters or fewer.");
+  if (schools[id] || name.toLowerCase() === SCHOOL_NAME.toLowerCase()) return say("That school is already added.");
+  if (Object.values(schoolCodes).includes(code) || code === SCHOOL_CODE) return say("That abbreviation is already in use. Choose a unique one.");
+  await schoolDoc(id).set({ name, abbreviation: code, motto: $("newMotto").value.trim(), values: $("newValues").value.trim(), contactNumber: $("newSchoolContact").value.trim() });
+  await schoolDoc("").set({ schools: { [id]: name }, schoolCodes: { [id]: code } }, { merge: true });
+  await lockSchool();
+  $("schoolPick").value = id; await lockSchool();
+  ["newName", "newCode", "newMotto", "newValues", "newSchoolContact"].forEach(k => $(k).value = "");
+  say("School added. Now choose its logo, stamp and signature.");
+});
+$("schoolBtn").onclick = () => run(async () => {
+  const data = { contactNumber: $("schoolContact").value.trim() };
+  for (const k of ["logo", "stamp", "headSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
+  await schoolDoc($("schoolPick").value).set(data, { merge: true });
+  await lockSchool();
+  $("headSign").value = "";
+  say("School settings saved, including the contact number.");
+});
+$("addBtn").onclick = async () => {
+  const data = {};
+  FIELDS.forEach(([k]) => data[k] = k === "studentPhone" ? addPhones.read() : k === "class" ? addDepts.read() : $(k).value.trim());
+  if (!data.surname) return say("Enter the surname.");
+  data.studentName = fullName(data);
+  $("addBtn").disabled = true;
+  busy("Saving...");
+  try {
+    await load();
+    if (!data.admissionNumber) data.admissionNumber = data.cardType === "Staff" ? await allocateStaffCode(data.school || "") : nextCode("Student", data.school || "");
+    if (students.some(o => o.admissionnumber === data.admissionNumber)) throw new Error("that ID number is already used.");
+    data.active = true;
+    data.photo = await shrink($("photo").files[0]);
+    await db.collection("STUDENTS").add(data);
+    $("photo").value = "";
+    FIELDS.forEach(([k]) => { if (!["cardType", "studentPhone", "class", "school"].includes(k)) $(k).value = ""; });
+    addPhones = phoneList(""); $("studentPhone").replaceChildren(addPhones);
+    addDepts = deptList("", $("cardType")); $("class").replaceChildren(addDepts);
+    $("search").value = data.admissionNumber; $("section").value = "";
+    await load(); say("Added. ID number: " + data.admissionNumber + ". Clear the search box to see everyone.");
+  } catch (e) { say("Couldn't add record: " + e.message); }
+  $("addBtn").disabled = false;
+  busy("");
+};
+</script>
+</body>
+</html>
