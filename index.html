@@ -512,16 +512,19 @@ async function drawCard(side, p, school, qr) {
   } else {
     ["This card is the property of " + title + ".", "It is not transferable. If found, please", "return it to the school."]
       .forEach((line, i) => text(line, 50, 220 + i * 38, 26, NAVY, 610, 700));
-    text("IF FOUND CALL:", 50, 305, 22, BLUE, 280, 900);
-    text(school.contactNumber || "[SCHOOL CONTACT NUMBER]", 50, 339, 28, NAVY, 590, 900);
-    text("DATE ISSUED", 50, 360, 19, BLUE, 250, 700); text(day(p.issued), 50, 396, 31, NAVY, 250);
-    text("EXPIRY DATE", 340, 360, 19, BLUE, 250, 700); text(day(p.expiry), 340, 396, 31, NAVY, 250);
+    // Clearly separated lost-card contact panel on the reverse side
+    x.fillStyle = "#eef3ff"; x.fillRect(48, 312, 610, 88);
+    x.strokeStyle = GOLD; x.lineWidth = 3; x.strokeRect(48, 312, 610, 88);
+    text("IF THIS CARD IS FOUND, PLEASE CALL:", 68, 345, 21, BLUE, 570, 900);
+    text(school.contactNumber || "[SCHOOL CONTACT NUMBER]", 68, 381, 31, NAVY, 570, 900);
+    text("DATE ISSUED", 50, 435, 18, BLUE, 250, 700); text(day(p.issued), 50, 468, 27, NAVY, 250, 800);
+    text("EXPIRY DATE", 340, 435, 18, BLUE, 250, 700); text(day(p.expiry), 340, 468, 27, NAVY, 250, 800);
     const sos = [p.emergency && "Emergency: " + p.emergency, p.blood && "Blood group: " + p.blood].filter(Boolean).join("   ");
-    if (sos) text(sos, 50, 325, 21, NAVY, 610, 800);
+    if (sos) text(sos, 50, 505, 18, NAVY, 610, 800);
     if (p.code) text(p.code, 833, 558, 25, NAVY, 280, 900, "center");
-    fit(stamp, 70, 416, 250, 120); fit(head, 220, 416, 250, 120);
-    x.fillStyle = NAVY; x.fillRect(70, 540, 400, 2);
-    text("Headteacher's signature & stamp", 270, 565, 18, NAVY, 400, 800, "center");
+    fit(stamp, 70, 500, 180, 58); fit(head, 270, 500, 180, 58);
+    x.fillStyle = NAVY; x.fillRect(70, 560, 380, 2);
+    text("Headteacher's signature & stamp", 260, 578, 16, NAVY, 380, 800, "center");
     x.save(); x.shadowColor = "#0b1a3a40"; x.shadowBlur = 24; x.shadowOffsetY = 10;
     x.fillStyle = blend(693, 195, 973, 475, "#ffe58a", "#f2b705", "#c48a00"); x.fillRect(693, 195, 280, 280); x.restore();
     x.fillStyle = "#fff"; x.fillRect(701, 203, 264, 264);
