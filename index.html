@@ -156,6 +156,7 @@ main.wide{max-width:1040px}
     <option value="RELIGIOUS STUDIES">Religious Studies Institution</option>
     <option value="OTHER SECTION">Other Section</option>
   </select>
+  <button type="button" id="allCardsBtn">Download all ID cards (PDF)</button>
   <div id="list"></div>
   <button id="attendanceBtn">Download today's staff attendance</button>
   <button id="logoutBtn">Log out</button>
@@ -374,12 +375,48 @@ function buildDashboard() {
   openTab(editing ? "Records" : "Dashboard");
 }
 
+// One PDF with the front and back of every active card currently shown in Records
+async function downloadAllCards() {
+  if (!window.jspdf) return say("Couldn't load the PDF tool. Reload and try again.");
+  const list = shown.filter(s => s.active !== "false");
+  if (!list.length) return say("No active ID cards to download.");
+  if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
+  const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: [85.6, 54] });
+  const found = {}, failed = [];
+  let done = 0;
+  for (const [i, s] of list.entries()) {
+    busy(`Making card ${i + 1} of ${list.length}...`);
+    try {
+      const id = s.school || "";
+      if (!found[id]) { const d = await schoolDoc(id).get(); found[id] = d.exists ? d.data() : {}; }
+      const school = found[id];
+      const { token, card } = await publish(s, {}, false);
+      card.code = cardCode(token, school.name || SCHOOL_NAME);
+      const temp = document.createElement("div");
+      new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+      const qr = temp.querySelector("canvas");
+      const sides = [await drawCard("front", card, school, qr), await drawCard("back", card, school, qr)].map(c => c.toDataURL("image/jpeg", 0.92));
+      sides.forEach((image, n) => {
+        if (done || n) doc.addPage([85.6, 54], "landscape");
+        doc.addImage(image, "JPEG", 0, 0, 85.6, 54);
+      });
+      done++;
+    } catch (e) { failed.push(s.studentname || s.admissionnumber); }
+  }
+  await load();
+  if (done) doc.save("all-id-cards.pdf");
+  say(`Downloaded ${done} ID card(s).` + (failed.length ? " Could not make: " + failed.join(", ") : ""));
+}
+$("allCardsBtn").onclick = () => run(downloadAllCards);
+
+let shown = [];
 function show() {
   const q = $("search").value.toLowerCase();
   const found = students.filter(s => (!focus || ISSUES[focus](s)) && (s.studentname + " " + s.admissionnumber + " " + (s["class"] || "") + " " + (s.studentphone || "")).toLowerCase().includes(q)
     && (!$("section").value || personSection(s) === $("section").value)
     && (!$("typeFilter").value || (s.cardtype || "Student") === $("typeFilter").value)
     && (!$("statusFilter").value || ($("statusFilter").value === "active" ? s.active !== "false" : s.active === "false")));
+  shown = found;
   $("list").replaceChildren(...found.map(s => {
     const card = document.createElement("article"); card.className = "id";
     const h = document.createElement("h2"); h.textContent = partsOf(s).filter(Boolean).join(" ") || "No name";
@@ -570,7 +607,7 @@ function editForm(s) {
   return box;
 }
 // Saves the private record and the small public one that the QR code shows
-async function publish(s, changes = {}) {
+async function publish(s, changes = {}, reload = true) {
   const token = s.verifytoken || db.collection("verify").doc().id;
   const photo = changes.photo ?? s.photo ?? "";
   const active = changes.active ?? s.active !== "false";
@@ -578,13 +615,15 @@ async function publish(s, changes = {}) {
   const extra = {};
   ["issued", "expiry", "signature", "position", "classled", "emergency", "blood"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
   batch.update(s.ref, { verifyToken: token, photo, active, ...extra });
-  batch.set(db.collection("verify").doc(token), {
+  const card = {
     name: s.studentname, surname: s.surname || "", given: s.givenname || "", other: s.othername || "", type: s.cardtype || "Student", group: s["class"] || "", school: s.school || "", photo, active,
     number: s.admissionnumber || "", gender: s.gender || "", birth: s.cardtype === "Staff" ? "" : s.dateofbirth || "",
     phone: s.cardtype === "Staff" ? s.studentphone || "" : "", ...extra
-  });
+  };
+  batch.set(db.collection("verify").doc(token), card);
   await batch.commit();
-  await load();
+  if (reload) await load();
+  return { token, card };
 }
 function drawQR(box, s) {
   const temp = document.createElement("div");
@@ -778,7 +817,7 @@ async function drawCard(side, p, school, qr) {
     // Extended headteacher signature and official stamp area.
     // Positioned below the emergency contact line and above the footer.
     fit(head, 205, 518, 270, 42);
-    fit(stamp, 485, 515, 135, 48);
+    fit(stamp, 415, 492, 180, 80);
     x.fillStyle = NAVY; x.fillRect(190, 562, 455, 2);
     text("HEADTEACHER'S SIGNATURE & OFFICIAL SCHOOL STAMP", 417, 578, 14, NAVY, 455, 800, "center");
 
