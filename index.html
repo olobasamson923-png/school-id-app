@@ -9,8 +9,9 @@
 :root{--ink:#14284b;--paper:#eef2f8;--card:#fff;--gold:#f2b705;--line:#c9d3e3}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--paper);color:var(--ink)}
-header{background:var(--ink);color:#fff;padding:18px 16px;border-bottom:6px solid var(--gold)}
-h1{margin:0;font-size:1.3rem}
+header{background:var(--ink);color:#fff;padding:12px 16px;border-bottom:6px solid var(--gold);display:flex;align-items:center;gap:12px;min-height:76px}
+header img#systemLogo{width:54px;height:54px;object-fit:contain;background:#fff;border-radius:50%;padding:3px;display:none}
+header h1{margin:0;font-size:1.3rem}
 main{max-width:520px;margin:auto;padding:16px}
 input,select,button{width:100%;padding:12px;margin:5px 0;font:inherit;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
 button{background:var(--ink);color:#fff;font-weight:600;border:0}
@@ -31,7 +32,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
 </style>
 </head>
 <body>
-<header><h1>School Digital ID</h1></header>
+<header><img id="systemLogo" alt="School logo"><h1>School Digital ID</h1></header>
 <main>
 <div id="busy" role="status" hidden><i></i><span id="busyText"></span></div>
 <p id="msg" role="status"></p>
@@ -58,7 +59,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <button id="addBtn">Add</button>
   </details>
   <details>
-    <summary>School logo, stamp and signature</summary>
+    <summary>System school logo, stamp and signature settings</summary>
     <input id="newName" placeholder="New school name" maxlength="50">
     <input id="newCode" placeholder="School abbreviation (e.g. ZGA)" maxlength="10" autocapitalize="characters">
     <input id="newMotto" placeholder="New school motto (optional)" maxlength="60">
@@ -67,7 +68,7 @@ canvas.side{width:100%;display:block;margin:14px 0;border-radius:14px;box-shadow
     <button id="newSchoolBtn">Add new school</button>
     <label>School settings are for <select id="schoolPick"></select></label>
     <label>School contact number (shown on card back) <input id="schoolContact" type="tel" placeholder="e.g. +250 788 888 998" maxlength="30"></label>
-    <label>School logo <input id="logo" type="file" accept="image/*"></label>
+    <label>School logo (displayed in the system header and on both sides of ID cards) <input id="logo" type="file" accept="image/*"></label>
     <label>School stamp <input id="stamp" type="file" accept="image/*"></label>
     <label>Headteacher's signature <input id="headSign" type="file" accept="image/*"></label>
     <button id="schoolBtn">Save school images</button>
@@ -211,8 +212,13 @@ async function lockSchool() {
   fillSchools($("school")); fillSchools($("schoolPick"));
   const id = $("schoolPick").value;
   const d = id ? await schoolDoc(id).get({ source: "server" }) : main;
-  for (const k of ["logo", "stamp"]) $(k).parentElement.hidden = !!(d.exists && d.data()[k]);
-  $("schoolContact").value = (d.exists && d.data().contactNumber) || "";
+  const settings = d.exists ? d.data() : {};
+  $("logo").parentElement.hidden = false;
+  $("stamp").parentElement.hidden = !!settings.stamp;
+  const systemLogo = $("systemLogo");
+  if (settings.logo) { systemLogo.src = settings.logo; systemLogo.style.display = "block"; }
+  else { systemLogo.removeAttribute("src"); systemLogo.style.display = "none"; }
+  $("schoolContact").value = settings.contactNumber || "";
 }
 async function load() {
   await lockSchool();
@@ -423,7 +429,6 @@ async function drawCard(side, p, school, qr) {
   glow(980, 200, 380, "#3b6fd42e"); glow(40, 570, 330, "#f2b70533");
   x.strokeStyle = "#1f459212"; x.lineWidth = 1.5;
   for (let r = 40; r < 700; r += 14) { x.beginPath(); x.arc(1011, 638, r, 0, 7); x.stroke(); }
-  x.save(); x.globalAlpha = .07; fit(logo, 370, 210, 330, 330); x.restore();
 
   // wavy lines unique to this ID number
   let seed = [...String(p.number || p.name)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
@@ -446,8 +451,6 @@ async function drawCard(side, p, school, qr) {
   x.fillStyle = metal(0, 1011); x.fillRect(0, 150, 1011, 10);
   shape("#ffffff14", [760, 0], [860, 0], [770, 150], [670, 150]);
   shape("#f2b70555", [900, 0], [950, 0], [860, 150], [810, 150]);
-  circle(95, 80, 62, "#fff");
-  x.save(); x.beginPath(); x.arc(95, 80, 58, 0, 7); x.clip(); fit(logo, 41, 26, 108, 108); x.restore();
   // Authenticity label displayed on both sides of every generated ID card
   x.save();
   x.fillStyle = "#f2b705";
@@ -456,8 +459,15 @@ async function drawCard(side, p, school, qr) {
   x.beginPath(); x.roundRect(755, 16, 235, 34, 9); x.fill(); x.stroke();
   text("GENUINE DIGITAL CARD", 872, 39, 15, NAVY, 220, 900, "center");
   x.restore();
-  text(title.toUpperCase(), 180, 82, 60, "#fff", 800, 900);
-  text(motto, 182, 124, 28, GOLD, 800, 700);
+  // Keep the uploaded school logo visible on BOTH sides of the ID card.
+  // It is also shown in the system header; uploading it never removes it from cards.
+  x.save();
+  circle(76, 78, 53, GOLD);
+  circle(76, 78, 48, "#ffffff");
+  fit(logo, 34, 36, 84, 84, "source-over");
+  x.restore();
+  text(title.toUpperCase(), 145, 82, 52, "#fff", 590, 900);
+  text(motto, 148, 124, 26, GOLD, 590, 700);
 
   // footer
   x.fillStyle = blend(0, 582, 1011, 638, "#071230", "#1f4592", "#071230"); x.fillRect(0, 582, 1011, 56);
@@ -542,11 +552,11 @@ async function drawCard(side, p, school, qr) {
     const sos = p.emergency ? "Emergency: " + p.emergency : "";
     if (sos) text(sos, 48, 510, 21, NAVY, 590, 900);
 
-    // School stamp and headteacher signature, when configured in School Settings.
-    fit(stamp, 58, 525, 130, 36);
-    fit(head, 230, 510, 230, 48);
+    // Headteacher's signature and school stamp sit together on one line.
+    fit(head, 245, 510, 225, 48);
+    fit(stamp, 485, 505, 115, 60);
     x.fillStyle = NAVY; x.fillRect(220, 560, 390, 2);
-    text("Headteacher's signature & stamp", 415, 580, 16, NAVY, 390, 800, "center");
+    text("Headteacher's signature & stamp", 415, 584, 16, NAVY, 390, 800, "center");
 
     // Single QR code in a gold security frame.
     x.save(); x.shadowColor = "#0b1a3a40"; x.shadowBlur = 20; x.shadowOffsetY = 7;
@@ -799,8 +809,8 @@ $("schoolBtn").onclick = () => run(async () => {
   for (const k of ["logo", "stamp", "headSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
   await schoolDoc($("schoolPick").value).set(data, { merge: true });
   await lockSchool();
-  $("headSign").value = "";
-  say("School settings saved, including the contact number.");
+  $("logo").value = ""; $("headSign").value = "";
+  say("School settings saved. The logo now appears in the system header and on both sides of ID cards.");
 });
 $("addBtn").onclick = async () => {
   const data = {};
