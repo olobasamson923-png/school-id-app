@@ -462,17 +462,9 @@ async function drawCard(side, p, school, qr) {
   // Keep the uploaded school logo visible on BOTH sides of the ID card.
   // It is also shown in the system header; uploading it never removes it from cards.
   x.save();
-  circle(76, 78, 56, GOLD);
-  circle(76, 78, 49, "#ffffff");
-  if (logo) {
-    x.save();
-    x.beginPath(); x.arc(76, 78, 45, 0, Math.PI * 2); x.clip();
-    const logoScale = Math.min(90 / logo.width, 90 / logo.height);
-    const logoW = logo.width * logoScale;
-    const logoH = logo.height * logoScale;
-    x.drawImage(logo, 76 - logoW / 2, 78 - logoH / 2, logoW, logoH);
-    x.restore();
-  }
+  circle(76, 78, 53, GOLD);
+  circle(76, 78, 48, "#ffffff");
+  fit(logo, 34, 36, 84, 84, "source-over");
   x.restore();
   text(title.toUpperCase(), 145, 82, 52, "#fff", 590, 900);
   text(motto, 148, 124, 26, GOLD, 590, 700);
@@ -560,12 +552,11 @@ async function drawCard(side, p, school, qr) {
     const sos = p.emergency ? "Emergency: " + p.emergency : "";
     if (sos) text(sos, 48, 510, 21, NAVY, 590, 900);
 
-    // Extended headteacher signature and official stamp area.
-    // Positioned below the emergency contact line and above the footer.
-    fit(head, 205, 518, 270, 42);
-    fit(stamp, 485, 515, 135, 48);
-    x.fillStyle = NAVY; x.fillRect(190, 562, 455, 2);
-    text("HEADTEACHER'S SIGNATURE & OFFICIAL SCHOOL STAMP", 417, 578, 14, NAVY, 455, 800, "center");
+    // Headteacher's signature and school stamp sit together on one line.
+    fit(head, 245, 510, 225, 48);
+    fit(stamp, 485, 505, 115, 60);
+    x.fillStyle = NAVY; x.fillRect(220, 560, 390, 2);
+    text("Headteacher's signature & stamp", 415, 584, 16, NAVY, 390, 800, "center");
 
     // Single QR code in a gold security frame.
     x.save(); x.shadowColor = "#0b1a3a40"; x.shadowBlur = 20; x.shadowOffsetY = 7;
@@ -694,19 +685,7 @@ async function drawCert(s, level, year) {
     });
     x.beginPath(); x.arc(38, 38, 16, 0, 7); x.fillStyle = color; x.fill(); x.stroke(); x.restore();
   });
-  // Certificate logo inside a matching circular gold-and-white frame.
-  x.save();
-  x.beginPath(); x.arc(350, 360, 145, 0, Math.PI * 2); x.fillStyle = GOLD2; x.fill();
-  x.beginPath(); x.arc(350, 360, 132, 0, Math.PI * 2); x.fillStyle = "#ffffff"; x.fill();
-  if (logo) {
-    x.save(); x.beginPath(); x.arc(350, 360, 126, 0, Math.PI * 2); x.clip();
-    const certLogoScale = Math.min(252 / logo.width, 252 / logo.height);
-    const certLogoW = logo.width * certLogoScale;
-    const certLogoH = logo.height * certLogoScale;
-    x.drawImage(logo, 350 - certLogoW / 2, 360 - certLogoH / 2, certLogoW, certLogoH);
-    x.restore();
-  }
-  x.restore();
+  image(logo, 350, 360, 280, 280);
   text(schoolName(s.school).toUpperCase(), mid, 330, 86, INK, "bold", 1300);
   text(school.name ? school.motto || "" : MOTTO, mid, 395, 40, GOLD2, "italic");
   text("Certificate of Completion", mid, 560, 112, color, "italic bold");
