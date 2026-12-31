@@ -520,9 +520,9 @@ async function drawCard(side, p, school, qr) {
     const sos = [p.emergency && "Emergency: " + p.emergency, p.blood && "Blood group: " + p.blood].filter(Boolean).join("   ");
     if (sos) text(sos, 50, 505, 18, NAVY, 610, 800);
     if (p.code) text(p.code, 833, 558, 25, NAVY, 280, 900, "center");
-    fit(stamp, 70, 500, 180, 58); fit(head, 270, 500, 180, 58);
-    x.fillStyle = NAVY; x.fillRect(70, 560, 380, 2);
-    text("Headteacher's signature & stamp", 260, 578, 16, NAVY, 380, 800, "center");
+    fit(stamp, 70, 480, 180, 58); fit(head, 270, 480, 180, 58);
+    x.fillStyle = NAVY; x.fillRect(70, 540, 380, 2);
+    text("Headteacher's signature & stamp", 260, 558, 16, NAVY, 380, 800, "center");
     x.save(); x.shadowColor = "#0b1a3a40"; x.shadowBlur = 24; x.shadowOffsetY = 10;
     x.fillStyle = blend(693, 195, 973, 475, "#ffe58a", "#f2b705", "#c48a00"); x.fillRect(693, 195, 280, 280); x.restore();
     x.fillStyle = "#fff"; x.fillRect(701, 203, 264, 264);
