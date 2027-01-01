@@ -102,6 +102,7 @@ main.wide{max-width:1040px}
   <details>
     <summary>Certificates</summary>
     <label>Academic year <input id="certYear" type="text" inputmode="text" maxlength="11" placeholder="2026 or 2026-2027"></label>
+    <label>Certificate design <select id="certDesign"></select></label>
     <button id="certAllBtn">View certificates for all students shown</button>
   </details>
   <details open>
@@ -899,7 +900,7 @@ async function verify(token) {
       if (motto) head.append(el("p", "", motto));
       if (p.photo) body.append(picture(p.photo, "cv-photo", "Photo of " + p.name));
       body.append(el("h2", "", p.name));
-      [["Certificate", "Certificate of Completion"], ["Level completed", LEVELS[level][0]], ["Academic year", cert.data().year], ["Registration No", p.number], ["Gender", (p.gender || "").toUpperCase()]]
+      [["Certificate", "Certificate of Completion"], ["Level completed", cert.data().label || LEVELS[level][0]], ["Academic year", cert.data().year], ["Registration No", p.number], ["Gender", (p.gender || "").toUpperCase()]]
         .forEach(([label, value]) => { if (value) list.append(el("dt", "", label), el("dd", "", value)); });
       body.append(list);
       const style = el("style", "", `.cv{background:#fff;color:#0f2042;border:3px solid #c9a227;border-radius:16px;overflow:hidden;text-align:center;box-shadow:0 10px 30px #0f204233}
@@ -972,21 +973,54 @@ async function verify(token) {
 
 // ===== CERTIFICATES (A4 landscape) =====
 const LEVELS = [["Baby Class","#d6336c","BC"],["Middle Class","#e8590c","MC"],["Top Class","#7048e8","TC"],["Primary One","#1971c2","P1"],["Primary Two","#0c8599","P2"],["Primary Three","#2b8a3e","P3"],["Primary Four","#5c940d","P4"],["Primary Five","#a61e4d","P5"],["Primary Six","#364fc7","P6"],["Primary Seven","#8b1a1a","P7"]];
+["One","Two","Three","Four","Five","Six"].forEach((n, i) => LEVELS.push(["Senior " + n, i < 4 ? "#0b7285" : "#862e9c", "S" + (i + 1)]));
+LEVELS.push(["Current programme", "#495057", ""]);
+const OTHER = LEVELS.length - 1;
+const classKey = v => String(v || "").toLowerCase().replace(/\b(one|two|three|four|five|six|seven)\b/g, w => ["one","two","three","four","five","six","seven"].indexOf(w) + 1)
+  .replace(/\bprimary/g, "p").replace(/\bsenior/g, "s").replace(/[^a-z0-9]/g, "");
 function levelOf(group = "") {
-  const n = [/baby/i, /middle/i, /top/i].findIndex(r => r.test(group));
+  const n = [/baby/i, /middle class/i, /top class/i].findIndex(r => r.test(group));
   if (n > -1) return n;
-  const m = group.match(/\b(?:p|primary)\s*\.?\s*([1-7])(?!\d)/i);
-  return m ? 2 + Number(m[1]) : -1;
+  const m = classKey(group).match(/^([ps])([1-7])(?!\d)/);
+  if (m && (m[1] === "p" || m[2] < 7)) return (m[1] === "p" ? 2 : 9) + Number(m[2]);
+  return group.trim() ? OTHER : -1;
 }
+// The class teacher (or section head) of the student's class, from staff records
+function teacherOf(s) {
+  const mine = classKey(s["class"]), section = classKey(sectionOf(s["class"]));
+  const staff = students.filter(t => t.cardtype === "Staff" && t.active !== "false" && t.signature && (t.school || "") === (s.school || "") && classKey(t.classled));
+  return staff.find(t => classKey(t.classled) === mine)
+    || staff.find(t => mine.startsWith(classKey(t.classled)) && !/^\d/.test(mine.slice(classKey(t.classled).length)))
+    || staff.find(t => classKey(t.classled) === section);
+}
+function signTitle(s, level) {
+  const section = sectionOf(s["class"]);
+  if (level !== OTHER || /LEVEL|SECONDARY|NURSERY|PRIMARY/.test(section)) return "Class Teacher's Signature";
+  const who = /MASTERS|DOCTORAL|POSTGRADUATE|RESEARCH/.test(section) ? "Supervisor" : /UNIVERSITY|COLLEGE|POLYTECHNIC|SCHOOL|INSTITUTE/.test(section) ? "Head of Department"
+    : /TVET|VOCATIONAL|TRAINING|APPRENTICE/.test(section) ? "Instructor" : /ADULT/.test(section) ? "Facilitator" : "Course Coordinator";
+  return who + "'s Signature";
+}
+// dark colour, metal shades, paper tint, header edge [left/right y, middle y]
+const DESIGNS = {
+  "Classic Navy": ["#0f2042", ["#9b7620", "#f3dc8e"], "#f6ecd2", "curve"],
+  "Emerald Crest": ["#0b4d38", ["#9b7620", "#f3dc8e"], "#e6f2e4", "point"],
+  "Burgundy Heritage": ["#5c1026", ["#8c6a2f", "#ecd29a"], "#f7e9dc", "flat"],
+  "Royal Purple": ["#33195e", ["#7d7f8c", "#eef0f6"], "#eee8f8", "wave"],
+  "Modern Teal": ["#08434f", ["#b4622d", "#f5c39a"], "#e4f3f4", "slant"]
+};
+Object.keys(DESIGNS).forEach(n => $("certDesign").add(new Option(n, n)));
 const DIRECTOR = "Dr. Emmanuel BYRINGIRO, PhD";
 async function drawCert(s, level, year) {
   const found = await schoolDoc(s.school).get(), school = found.exists ? found.data() : {};
-  await db.collection("verify").doc("cert-" + s.verifytoken + "-" + level).set({ year });
+  await db.collection("verify").doc("cert-" + s.verifytoken + "-" + level).set({ year, label: level === OTHER ? s["class"] : LEVELS[level][0] });
   const holder = document.createElement("div");
   new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken + "&cert=" + level, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
   const qr = holder.querySelector("canvas");
-  const [logo, stamp, head, photo] = await Promise.all([school.logo, school.stamp, school.headSign, s.photo].map(loadImg));
-  const [label, color, short] = LEVELS[level];
+  const teacher = teacherOf(s);
+  const [logo, stamp, head, photo, sign] = await Promise.all([school.logo, school.stamp, school.headSign, s.photo, teacher?.signature].map(loadImg));
+  let [label, color] = LEVELS[level];
+  if (level === OTHER) label = s["class"];
+  const [dark, shades, tint, edge] = DESIGNS[$("certDesign").value] || DESIGNS["Classic Navy"];
   const c = document.createElement("canvas"); c.width = 2339; c.height = 1654;
   const x = c.getContext("2d"), mid = 1169, SERIF = "Georgia, 'Times New Roman', serif", INK = "#14213d", GOLD2 = "#a8842c";
   const text = (t, left, top, size, fill = INK, style = "", max = 1500) => {
@@ -1002,9 +1036,9 @@ async function drawCert(s, level, year) {
     x.save(); x.globalCompositeOperation = "multiply";
     x.drawImage(img, a - img.width * r / 2, b - img.height * r / 2, img.width * r, img.height * r); x.restore();
   };
-  const NAVY = "#0f2042";
+  const NAVY = dark;
   const gold = x.createLinearGradient(0, 0, 2339, 1654);
-  [[0, "#9b7620"], [.3, "#f3dc8e"], [.5, "#b8902e"], [.75, "#f7e6a4"], [1, "#9b7620"]].forEach(([at, tone]) => gold.addColorStop(at, tone));
+  [0, .3, .5, .75, 1].forEach((at, i) => gold.addColorStop(at, shades[i % 2]));
   const TITLE = "Cinzel, Georgia, serif", BODY = "'Cormorant Garamond', Georgia, serif", NAMEFONT = "'Playfair Display', Georgia, serif";
   const name = partsOf(s).filter(Boolean).join(" ");
   if (document.fonts) await Promise.all(["700 40px Cinzel", "900 40px Cinzel", "600 40px 'Cormorant Garamond'", "italic 600 40px 'Cormorant Garamond'", "italic 700 40px 'Playfair Display'"].map(f => document.fonts.load(f, name + " Aa0"))).catch(() => {});
@@ -1015,14 +1049,25 @@ async function drawCert(s, level, year) {
   };
   x.fillStyle = NAVY; x.fillRect(0, 0, 2339, 1654);
   const paper = x.createRadialGradient(mid, 900, 150, mid, 900, 1300);
-  paper.addColorStop(0, "#ffffff"); paper.addColorStop(1, "#f6ecd2");
+  paper.addColorStop(0, "#ffffff"); paper.addColorStop(1, tint);
   x.fillStyle = paper; x.fillRect(70, 70, 2199, 1514);
   x.save(); x.globalAlpha = .06; image(logo, mid, 1000, 720, 720); x.restore();
   // curved navy header
-  x.fillStyle = NAVY; x.beginPath(); x.moveTo(70, 70); x.lineTo(2269, 70); x.lineTo(2269, 390); x.quadraticCurveTo(mid, 510, 70, 390); x.fill();
-  x.strokeStyle = gold; x.lineWidth = 16; x.beginPath(); x.moveTo(70, 390); x.quadraticCurveTo(mid, 510, 2269, 390); x.stroke();
-  x.strokeStyle = color; x.lineWidth = 10; x.beginPath(); x.moveTo(70, 414); x.quadraticCurveTo(mid, 534, 2269, 414); x.stroke();
+  const under = dy => {
+    if (edge === "curve") x.quadraticCurveTo(mid, 510 + dy, 70, 390 + dy);
+    else if (edge === "point") { x.lineTo(mid, 465 + dy); x.lineTo(70, 390 + dy); }
+    else if (edge === "wave") x.bezierCurveTo(1600, 300 + dy, 700, 520 + dy, 70, 390 + dy);
+    else x.lineTo(70, (edge === "slant" ? 440 : 395) + dy);
+  };
+  const right = edge === "slant" ? 370 : 390;
+  x.fillStyle = NAVY; x.beginPath(); x.moveTo(70, 70); x.lineTo(2269, 70); x.lineTo(2269, right); under(0); x.fill();
+  [[gold, 16, 0], [color, 10, 24]].forEach(([tone, w, dy]) => { x.strokeStyle = tone; x.lineWidth = w; x.beginPath(); x.moveTo(2269, right + dy); under(dy); x.stroke(); });
   frame(34, 6, gold); frame(70, 10, gold); frame(96, 3, GOLD2);
+  const corners = [[96, 96], [2243, 96], [96, 1558], [2243, 1558]];
+  if (edge === "point") corners.forEach(([a, b]) => { x.fillStyle = gold; x.save(); x.translate(a, b); x.rotate(Math.PI / 4); x.fillRect(-36, -36, 72, 72); x.restore(); });
+  if (edge === "flat") { frame(118, 2, NAVY); frame(132, 6, gold); }
+  if (edge === "wave") corners.forEach(([a, b]) => [56, 38, 18].forEach((r, i) => { x.fillStyle = i % 2 ? NAVY : gold; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); }));
+  if (edge === "slant") [96, 2203].forEach(a => { x.fillStyle = NAVY; x.fillRect(a, 520, 40, 1038); x.fillStyle = gold; x.fillRect(a + 12, 520, 16, 1038); });
   // logo and photo medallions
   [[340, logo, "LOGO"], [1999, photo, "PHOTO"]].forEach(([a, img, missing]) => {
     x.fillStyle = gold; x.beginPath(); x.arc(a, 260, 155, 0, 7); x.fill();
@@ -1077,7 +1122,9 @@ async function drawCert(s, level, year) {
   x.drawImage(qr, mid - 100, 1265, 200, 200);
   text("Scan to verify student", mid, 1518, 28, INK, "italic", 360);
   line(560, 1400, 520, INK, 3); line(1779, 1400, 620, INK, 3);
-  text("Class Teacher", 560, 1450, 36);
+  image(sign, 560, 1335, 340, 125);
+  if (teacher) text(teacher.studentname, 560, 1450, 36, INK, "bold", 520);
+  text(signTitle(s, level), 560, 1500, 34, INK, "italic", 520);
   image(head, 1830, 1335, 340, 125); image(stamp, 1580, 1315, 220, 160);
   if (!school.name) text(DIRECTOR, 1779, 1450, 40, INK, "bold", 640);
   text("School Director", 1779, 1500, 34, INK, "italic");
@@ -1088,7 +1135,7 @@ async function saveCerts(list, year, file, preview) {
   if (!window.jspdf) return say("Couldn't load the PDF tool. Reload and try again.");
   year = year.replace(/\s+/g, "").replace(/[\u2013\u2014\/]/g, "-");
   if (!/^\d{4}(-\d{4})?$/.test(year)) return say("Enter the academic year like 2027 or 2026-2027.");
-  if (!list.length) return say("No students with a nursery or primary class are shown.");
+  if (!list.length) return say("No students with a class are shown.");
   const bad = list.find(([s]) => !partsOf(s)[0] || !s.admissionnumber);
   if (bad) return say("Add the name and registration number first: " + (bad[0].studentname || bad[0].admissionnumber || "a record with no name") + ". Open Edit information and save.");
   const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -1135,7 +1182,12 @@ function certBox(s) {
   pick.add(new Option("Choose level completed", -1));
   LEVELS.forEach(([name], i) => pick.add(new Option(name, i)));
   pick.value = levelOf(s["class"]);
-  box.append(head, pick, button("View certificate", () => run(async () => {
+  const design = $("certDesign").cloneNode(true);
+  design.removeAttribute("id"); design.setAttribute("aria-label", "Certificate design");
+  design.value = $("certDesign").value;
+  design.onchange = () => $("certDesign").value = design.value;
+  box.ontoggle = () => design.value = $("certDesign").value;
+  box.append(head, pick, design, button("View certificate", () => run(async () => {
     if (pick.value < 0) return say("Choose the level completed.");
     await saveCerts([[s, +pick.value]], $("certYear").value.trim(), (s.admissionnumber || "student").replace(/[^a-z0-9]+/gi, "-") + "-certificate", true);
   })));
