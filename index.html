@@ -1023,27 +1023,25 @@ async function drawCert(s, level, year) {
   x.lineWidth = 10; x.strokeStyle = gold; x.strokeRect(mid - 115, 1250, 230, 230);
   x.drawImage(qr, mid - 100, 1265, 200, 200);
   text("Scan to verify student", mid, 1518, 28, INK, "italic", 360);
-  // side pictures: graduate (left), stacked books with a scroll (right)
+  // side pictures: laurel emblem (left), stacked books with a scroll (right)
   const shape = (fill, points) => { x.fillStyle = fill; x.beginPath(); points.forEach(([a, b], n) => n ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); };
   const dot = (fill, a, b, r) => { x.fillStyle = fill; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
   const star = (a, b, r) => shape(gold, Array.from({ length: 10 }, (_, n) => { const t = n * Math.PI / 5, d = n % 2 ? r * .45 : r; return [a + d * Math.sin(t), b - d * Math.cos(t)]; }));
-  // graduate in cap and gown, holding a diploma
-  shape(NAVY, [[275, 1110], [365, 1110], [455, 1300], [185, 1300]]);
-  shape(NAVY, [[285, 1120], [175, 1215], [205, 1245], [305, 1175]]);
-  shape(NAVY, [[355, 1120], [450, 1040], [478, 1068], [370, 1185]]);
-  shape(color, [[282, 1110], [305, 1110], [320, 1170], [335, 1110], [358, 1110], [320, 1225]]);
-  dot("#a9714b", 190, 1232, 20); dot("#a9714b", 466, 1052, 20);
-  x.save(); x.translate(470, 1045); x.rotate(-.7);
-  x.fillStyle = "#fff8e6"; x.fillRect(-60, -17, 120, 34);
-  x.fillStyle = color; x.fillRect(-9, -20, 18, 40); x.restore();
-  dot("#a9714b", 320, 1058, 55);
-  dot("#14213d", 300, 1052, 6); dot("#14213d", 340, 1052, 6);
-  x.strokeStyle = "#14213d"; x.lineWidth = 5; x.beginPath(); x.arc(320, 1068, 24, .3, 2.84); x.stroke();
-  // mortarboard and tassel
-  shape(NAVY, [[272, 1000], [368, 1000], [368, 1028], [320, 1042], [272, 1028]]);
-  shape("#1c3566", [[195, 985], [320, 935], [445, 985], [320, 1032]]);
-  x.strokeStyle = gold; x.lineWidth = 7; x.beginPath(); x.moveTo(320, 983); x.lineTo(415, 996); x.lineTo(418, 1060); x.stroke();
-  dot(gold, 320, 983, 11); shape(gold, [[408, 1055], [428, 1055], [438, 1095], [398, 1095]]);
+  // gold laurel wreath around a torch of knowledge
+  dot(NAVY, 320, 1110, 105);
+  x.strokeStyle = gold; x.lineWidth = 5; x.beginPath(); x.arc(320, 1110, 92, 0, 7); x.stroke();
+  [-1, 1].forEach(side => {
+    for (let n = 0; n < 11; n++) {
+      const t = .25 + n * .23, a = 320 + side * 135 * Math.sin(t), b = 1110 + 135 * Math.cos(t);
+      [-1, 1].forEach(out => {
+        x.save(); x.translate(a, b); x.rotate(Math.atan2(-Math.sin(t), side * Math.cos(t)) + out * .6);
+        x.fillStyle = gold; x.beginPath(); x.ellipse(18, 0, 22, 8, 0, 0, 7); x.fill(); x.restore();
+      });
+    }
+  });
+  shape(gold, [[305, 1115], [335, 1115], [326, 1182], [314, 1182]]);
+  shape(gold, [[285, 1095], [355, 1095], [342, 1118], [298, 1118]]);
+  x.fillStyle = gold; x.beginPath(); x.moveTo(320, 1030); x.bezierCurveTo(365, 1065, 355, 1095, 320, 1095); x.bezierCurveTo(285, 1095, 288, 1070, 310, 1055); x.quadraticCurveTo(310, 1075, 322, 1075); x.quadraticCurveTo(335, 1062, 320, 1030); x.fill();
   // stacked books
   [[1840, 1200, 350, NAVY], [1865, 1135, 310, "#b8862b"], [1850, 1070, 300, "#1f4f8f"]].forEach(([a, b, w, cover]) => {
     x.fillStyle = cover; x.fillRect(a, b, w, 62);
