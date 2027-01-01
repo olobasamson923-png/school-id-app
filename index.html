@@ -901,7 +901,8 @@ async function verify(token) {
     const status = document.createElement("p"); status.className = "big";
     status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ AUTHENTIC — VALID ID";
     document.querySelector("header").hidden = true;
-    $("verify").replaceChildren(genuine, status, front, back); say("");
+    const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
+    $("verify").replaceChildren(genuine, status, code, front, back); say("");
     // Only a logged-in admin gets extra buttons
     const stop = auth.onAuthStateChanged(async user => {
       if (!user) return;
