@@ -838,7 +838,6 @@ async function drawCard(side, p, school, qr) {
     // Issue and expiry dates.
     text("DATE ISSUED", 48, 440, 20, BLUE, 250, 900);
     text(day(p.issued), 48, 477, 30, NAVY, 260, 900);
-    x.fillStyle = BLUE; x.fillRect(337, 420, 3, 66);
     text("EXPIRY DATE", 385, 440, 20, BLUE, 250, 900);
     text(day(p.expiry), 385, 477, 30, NAVY, 250, 900);
 
@@ -848,7 +847,7 @@ async function drawCard(side, p, school, qr) {
     // Extended headteacher signature and official stamp area.
     // Positioned below the emergency contact line and above the footer.
     fit(head, 385, 508, 250, 46);
-    fit(stamp, 248, 488, 180, 66); // centred under the date divider
+    fit(stamp, 248, 488, 180, 66); // centred between the dates
     x.fillStyle = NAVY; x.fillRect(190, 556, 455, 2);
     text("HEADTEACHER'S SIGNATURE & OFFICIAL SCHOOL STAMP", 417, 572, 14, NAVY, 455, 800, "center");
 
