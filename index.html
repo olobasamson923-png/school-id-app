@@ -58,6 +58,9 @@ main.wide{max-width:1040px}
 button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #changeDesign{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:6;width:auto;padding:12px 18px;border:2px solid var(--gold);border-radius:30px;box-shadow:0 6px 18px #14284b66}
 #dash{padding-bottom:70px}
+#certButtons button[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:2px}
+#changeDesign,#changeCert{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:6;width:auto;max-width:47%;padding:11px 12px;font-size:.88rem;border:2px solid var(--gold);border-radius:30px;box-shadow:0 6px 18px #14284b66}
+#changeCert{left:10px}#changeDesign{right:10px}
 </style>
 </head>
 <body>
@@ -72,6 +75,16 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
   <button id="loginBtn">Log in</button>
 </section>
 <section id="dash" hidden>
+  <details id="certBox">
+    <summary>Choose certificate design</summary>
+    <label>Certificates for <select id="pickGroup"><option value="students">Students</option><option value="staff">Staff</option></select></label>
+    <label>Name font <select id="pickFont"></select></label>
+    <div id="certPreview"></div>
+    <p id="certState" role="status"></p>
+    <button type="button" id="certPickSave">Save this certificate design</button>
+    <div id="certButtons" class="tools"></div>
+  </details>
+  <button type="button" id="changeCert">🏆 Change certificate</button>
   <button type="button" id="changeDesign">🎨 Change ID design</button>
   <div id="home" class="panel-box">
     <h2 id="hello"></h2>
@@ -441,7 +454,7 @@ async function loadAttendance() {
   }
 }
 function buildDashboard() {
-  const dash = $("dash"), [add, settings, certs, tools] = dash.querySelectorAll(":scope > details:not(#styleBox)");
+  const dash = $("dash"), [add, settings, certs, tools] = dash.querySelectorAll(":scope > details:not(#styleBox):not(#certBox)");
   const nav = el("nav", "tabs");
   nav.setAttribute("role", "tablist");
   ["Dashboard", "Records", "Add", "Settings"].forEach(name => {
@@ -473,7 +486,7 @@ function buildDashboard() {
   panels.Records.prepend(note);
   panels.Records.append(certs, tools);
   tools.open = false;
-  panels.Add.append(add, $("styleBox")); panels.Settings.append(settings);
+  panels.Add.append(add, $("styleBox"), $("certBox")); panels.Settings.append(settings);
   panels.Dashboard.prepend($("home"));
   add.open = settings.open = true;
   dash.prepend(nav, ...Object.values(panels));
@@ -1775,6 +1788,47 @@ $("certYear").value = new Date().getFullYear();
 $("styleGroup").onchange = syncStyle;
 Object.entries(STYLE_FIELDS).forEach(([key, id]) => $(id).onchange = () => styles[$("styleGroup").value][key] = $(id)[prop(key)]);
 syncStyle();
+
+// Certificate picker: tap a design to view it, then save it for students or staff
+let pickedCert = "Classic Navy", certRun = 0;
+async function previewCert(name) {
+  const turn = ++certRun, group = $("pickGroup").value, staff = group === "staff", saved = styles[group];
+  pickedCert = name;
+  [...$("certButtons").children].forEach(b => b.setAttribute("aria-pressed", b.textContent === name));
+  $("certState").textContent = "Drawing " + name + "...";
+  const person = { studentname: "Sample Name", surname: "SAMPLE", givenname: "Long Example", othername: "Name", admissionnumber: "SAMPLE-001", cardtype: staff ? "Staff" : "Student",
+    class: "P4", school: $("schoolPick").value, verifytoken: "sample000000", position: "Teaching Staff" };
+  // drawCert reads the style as soon as it starts, so the saved one is put straight back
+  styles[group] = { ...saved, design: name, font: $("pickFont").value };
+  const drawing = drawCert(person, staff ? OTHER : 6, $("certYear").value.trim(), { sample: true });
+  styles[group] = saved;
+  const picture = await drawing;
+  if (turn !== certRun) return;
+  picture.className = "side";
+  $("certPreview").replaceChildren(picture);
+  $("certState").textContent = name + (name === saved.design && $("pickFont").value === saved.font ? " is the design in use." : " is a preview. Tap Save to use it.");
+}
+$("pickFont").innerHTML = $("certFont").innerHTML;
+$("certButtons").append(...Object.entries(DESIGNS).map(([name, [dark, shades]]) => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = name;
+  b.style.background = dark; b.style.borderBottom = "6px solid " + shades[1];
+  b.onclick = () => run(async () => { await previewCert(name); $("certPreview").scrollIntoView({ behavior: "smooth" }); });
+  return b;
+}));
+const showSavedCert = () => { const saved = styles[$("pickGroup").value]; $("pickFont").value = saved.font; return run(() => previewCert(saved.design)); };
+$("certBox").ontoggle = () => { if ($("certBox").open) showSavedCert(); };
+$("pickGroup").onchange = showSavedCert;
+$("pickFont").onchange = () => run(() => previewCert(pickedCert));
+$("certPickSave").onclick = () => run(async () => {
+  const group = $("pickGroup").value;
+  Object.assign(styles[group], { design: pickedCert, font: $("pickFont").value });
+  syncStyle();
+  await schoolDoc("").set({ certStyles: styles }, { merge: true });
+  $("certState").textContent = pickedCert + " saved for " + group + " certificates.";
+  say("Certificate design saved.");
+});
+$("changeCert").onclick = () => { openTab("Add"); $("certBox").open = true; $("certBox").scrollIntoView({ behavior: "smooth" }); };
+
 $("styleSaveBtn").onclick = () => run(async () => {
   await schoolDoc("").set({ certStyles: styles }, { merge: true });
   say("Certificate styles saved for students and staff.");
