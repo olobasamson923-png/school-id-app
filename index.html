@@ -473,7 +473,6 @@ async function downloadAllCards(records, preview) {
   if (done) doc.save("all-id-cards.pdf");
   say(`Downloaded ${done} ID card(s).` + (failed.length ? " Could not make: " + failed.join(", ") : ""));
 }
-$("allCardsBtn").before(designPicker());
 $("allCardsBtn").onclick = () => run(downloadAllCards);
 
 let shown = [];
@@ -880,150 +879,6 @@ function drawQR(box, s) {
   box.replaceChildren(img, link);
 }
 
-// ===== EXTRA ID CARD DESIGNS (front and back) =====
-// head: header colours, accent: trim, ink/label: body text, bg: body colours
-const ID_DESIGNS = {
-  "Emerald Crest": { head: ["#043d2e", "#0b6b4f"], accent: "#e0b84c", ink: "#06281f", label: "#0b6b4f", bg: ["#ffffff", "#e8f4ee"], art: "arch" },
-  "Royal Crimson": { head: ["#5c0a18", "#a3142f"], accent: "#e9c46a", ink: "#3b0710", label: "#a3142f", bg: ["#fffdf9", "#fbeeea"], art: "ribbon", right: true },
-  "Midnight Gold": { head: ["#000000", "#1b1b2b"], accent: "#d9b04a", ink: "#ffffff", label: "#e8c66a", bg: ["#14141f", "#25253a"], art: "diamond", dark: true, serif: "Cinzel" },
-  "Ocean Wave": { head: ["#03506f", "#0a9396"], accent: "#94d2bd", ink: "#012a3a", label: "#057a80", bg: ["#ffffff", "#e3f6f5"], art: "wave", round: true },
-  "Sunburst Orange": { head: ["#23232b", "#3a3a46"], accent: "#ff8c1a", ink: "#23232b", label: "#c2570c", bg: ["#ffffff", "#fff1df"], art: "rays", right: true },
-  "Purple Prestige": { head: ["#2d0f5e", "#6a2bbf"], accent: "#ffca3a", ink: "#21093f", label: "#6a2bbf", bg: ["#ffffff", "#f3ecfd"], art: "dots", rail: true },
-  "Sky Tech": { head: ["#0a2a66", "#1366d6"], accent: "#35d0f2", ink: "#071d45", label: "#1366d6", bg: ["#ffffff", "#e9f3ff"], art: "hex", rail: true },
-  "Heritage Ivory": { head: ["#1d2951", "#2c3e73"], accent: "#8c1c2b", ink: "#1d2951", label: "#8c1c2b", bg: ["#fffcf2", "#f6efdc"], art: "frame", serif: "Playfair Display" },
-  "Bold Red": { head: ["#c1121f", "#e5383b"], accent: "#111111", ink: "#111111", label: "#c1121f", bg: ["#ffffff", "#f1f1f3"], art: "blocks", right: true }
-};
-const designKey = "idCardDesign";
-const chosenDesign = () => { try { return localStorage.getItem(designKey) || ""; } catch (e) { return window.idDesign || ""; } };
-function designPicker(changed) {
-  const s = document.createElement("select"); s.setAttribute("aria-label", "ID card design");
-  s.add(new Option("ID design: Classic Navy (original)", ""));
-  Object.keys(ID_DESIGNS).forEach(n => s.add(new Option("ID design: " + n, n)));
-  s.value = chosenDesign();
-  s.onchange = () => { window.idDesign = s.value; try { localStorage.setItem(designKey, s.value); } catch (e) {} if (changed) changed(); };
-  return s;
-}
-
-async function drawDesign(d, side, p, school, qr) {
-  const [logo, photo, holder, stamp, head] = await Promise.all([school.logo, p.photo, p.signature, school.stamp, school.headSign].map(loadImg));
-  const serif = d.serif ? "'" + d.serif + "', serif" : FONT;
-  if (document.fonts && d.serif) await document.fonts.load("700 20px '" + d.serif + "'").catch(() => {});
-  const c = document.createElement("canvas"); c.width = 1011; c.height = 638;
-  const x = c.getContext("2d"), staff = p.type === "Staff", front = side === "front";
-  const title = (school.name || SCHOOL_NAME).toUpperCase(), motto = school.name ? school.motto || "" : MOTTO, words = school.name ? school.values || "" : VALUES;
-  const text = (t, l, top, size, color, max, weight = 800, align = "left", font = FONT) => {
-    x.fillStyle = color; x.textAlign = align;
-    do { x.font = weight + " " + size + "px " + font; } while (x.measureText(t).width > max && --size > 12);
-    x.fillText(t, l, top, max);
-  };
-  const grad = (x0, y0, x1, y1, [a, b]) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
-  const box = (l, t, w, h, color, r = 0) => { x.fillStyle = color; x.beginPath(); x.roundRect(l, t, w, h, r); x.fill(); };
-  const poly = (color, ...pts) => { x.fillStyle = color; x.beginPath(); pts.forEach(([a, b]) => x.lineTo(a, b)); x.fill(); };
-  const ring = (a, b, r, color, width) => { x.strokeStyle = color; x.lineWidth = width; x.beginPath(); x.arc(a, b, r, 0, 7); x.stroke(); };
-  const fit = (img, l, t, w, h) => {
-    if (!img) return;
-    const r = Math.min(w / img.width, h / img.height);
-    x.drawImage(img, l + (w - img.width * r) / 2, t + (h - img.height * r) / 2, img.width * r, img.height * r);
-  };
-  // signatures and stamps are dark ink, so dark designs get a white plate behind them
-  const ink = (img, l, t, w, h) => { if (!img) return; x.save(); if (d.dark) box(l, t, w, h, "#fff", 6); x.globalCompositeOperation = "multiply"; fit(img, l, t, w, h); x.restore(); };
-
-  // body background and artwork
-  box(0, 0, 1011, 638, grad(0, 150, 1011, 638, d.bg));
-  x.save(); x.globalAlpha = d.dark ? .16 : .11; x.fillStyle = x.strokeStyle = d.label;
-  if (d.art === "diamond") for (let i = -638; i < 1011; i += 46) { x.lineWidth = 1.5; x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 638, 638); x.moveTo(i + 638, 0); x.lineTo(i, 638); x.stroke(); }
-  if (d.art === "rays") for (let a = 3.14; a < 4.7; a += .16) poly(d.accent, [1011, 638], [1011 + 1300 * Math.cos(a), 638 + 1300 * Math.sin(a)], [1011 + 1300 * Math.cos(a + .07), 638 + 1300 * Math.sin(a + .07)]);
-  if (d.art === "dots") for (let i = 12; i < 1011; i += 26) for (let j = 170; j < 580; j += 26) { x.beginPath(); x.arc(i, j, 1 + 3 * i / 1011, 0, 7); x.fill(); }
-  if (d.art === "hex") for (let row = 0; row < 12; row++) for (let i = 0; i < 20; i++) { const a = i * 62 + (row % 2) * 31, b = 170 + row * 54; x.lineWidth = 1.5; x.beginPath(); for (let k = 0; k < 7; k++) x.lineTo(a + 34 * Math.sin(k * Math.PI / 3), b + 34 * Math.cos(k * Math.PI / 3)); x.stroke(); }
-  if (d.art === "wave") for (let n = 0; n < 12; n++) { x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= 1011; i += 8) x.lineTo(i, 470 + n * 12 + 28 * Math.sin(i / 90 + n / 3)); x.stroke(); }
-  if (d.art === "arch" || d.art === "ribbon") for (let r = 60; r < 520; r += 24) ring(d.right ? 0 : 1011, 600, r, d.label, 2);
-  if (d.art === "blocks") { poly(d.label, [0, 420], [180, 580], [0, 580]); poly(d.accent, [0, 500], [90, 580], [0, 580]); }
-  if (logo) { x.globalAlpha = d.dark ? .08 : .07; fit(logo, d.right ? 180 : 500, 200, 340, 340); }
-  x.restore();
-
-  // header
-  const railW = d.rail ? 290 : 0, fill = grad(0, 0, 1011, 150, d.head);
-  x.fillStyle = fill; x.beginPath(); x.moveTo(0, 0); x.lineTo(1011, 0);
-  if (d.art === "arch") { x.lineTo(1011, 130); x.quadraticCurveTo(505, 190, 0, 130); }
-  else if (d.art === "wave") { x.lineTo(1011, 128); x.bezierCurveTo(700, 190, 350, 105, 0, 155); }
-  else if (d.art === "ribbon") { x.lineTo(1011, 120); x.lineTo(0, 165); }
-  else { x.lineTo(1011, 150); x.lineTo(0, 150); }
-  if (!d.rail) { x.fill(); x.strokeStyle = d.accent; x.lineWidth = 8; x.stroke(); }
-  if (d.art === "ribbon" || d.art === "blocks") { poly("#ffffff22", [820, 0], [890, 0], [810, 130], [740, 130]); poly(d.accent, [930, 0], [975, 0], [895, 130], [850, 130]); }
-  box(0, 582, 1011, 56, fill); box(0, 576, 1011, 6, d.accent);
-  if (d.rail) { box(0, 0, railW, 582, grad(0, 0, 0, 582, d.head)); box(railW, 0, 8, 576, d.accent); }
-  if (d.art === "frame") { x.strokeStyle = d.accent; x.lineWidth = 3; x.strokeRect(12, 162, 987, 412); }
-
-  // logo, school name, motto, authenticity label (both sides)
-  const lx = d.rail ? 145 : 78, ly = d.rail ? 66 : 72, lr = d.rail ? 50 : 54;
-  box(lx - lr - 5, ly - lr - 5, lr * 2 + 10, lr * 2 + 10, d.accent, 99); box(lx - lr, ly - lr, lr * 2, lr * 2, "#fff", 99);
-  x.save(); x.beginPath(); x.arc(lx, ly, lr - 3, 0, 7); x.clip(); fit(logo, lx - lr + 8, ly - lr + 8, lr * 2 - 16, lr * 2 - 16); x.restore();
-  const tl = d.rail ? 325 : 150, tm = d.rail ? 420 : 580;
-  const onBody = d.rail; // rail designs print the name on the light body
-  text(title, tl, 74, 50, onBody ? d.ink : "#fff", tm, 900, "left", serif);
-  text(motto, tl + 2, 112, 25, onBody ? d.label : "#fff", tm, 700);
-  box(766, 16, 226, 32, "#f2b705", 8); text("GENUINE DIGITAL CARD", 879, 38, 15, "#111", 212, 900, "center");
-  if (d.rail) box(325, 137, 660, 5, d.accent, 3);
-
-  const day = v => v ? v.split("-").reverse().join("/") : "-";
-  if (front) {
-    const cx = d.rail ? 145 : d.right ? 850 : 160, left = d.rail ? 325 : d.right ? 38 : 325;
-    const pw = 236, ph = d.round ? 236 : 272, pl = cx - pw / 2, pt = d.rail ? 160 : 192;
-    const frame = (grow) => { x.beginPath(); d.round ? x.arc(cx, pt + ph / 2, pw / 2 + grow, 0, 7) : x.roundRect(pl - grow, pt - grow, pw + grow * 2, ph + grow * 2, 18 + grow); };
-    x.save(); x.shadowColor = "#0006"; x.shadowBlur = 18; x.shadowOffsetY = 7; frame(9); x.fillStyle = d.accent; x.fill(); x.restore();
-    frame(3); x.fillStyle = "#fff"; x.fill();
-    x.save(); frame(0); x.clip(); box(pl, pt, pw, ph, "#dde4f0");
-    if (photo) { const r = Math.max(pw / photo.width, ph / photo.height); x.drawImage(photo, cx - photo.width * r / 2, pt + (ph - photo.height * r) / 2, photo.width * r, photo.height * r); }
-    else text("PHOTO", cx, pt + ph / 2, 26, "#67758f", 200, 800, "center");
-    x.restore();
-    box(cx - 122, 494, 244, 50, d.rail ? "#fff" : fill, 25);
-    text(staff ? "STAFF ID CARD" : "STUDENT ID CARD", cx, 527, 22, d.rail ? d.head[0] : "#fff", 224, 900, "center");
-
-    const col = [left, left + 240, left + 465], widths = [225, 210, 185];
-    nameParts(p.surname, p.given, p.other, p.name).forEach((v, i) => {
-      text(["SURNAME", "GIVEN NAME", "OTHER NAME"][i], col[i], 195, 16, d.label, widths[i], 700);
-      text(v || "-", col[i], 232, 34, d.ink, widths[i], 900, "left", serif);
-    });
-    const role = (staff ? p.position || "Staff Member" : "Student").toUpperCase();
-    x.font = "800 25px " + FONT;
-    box(left, 250, Math.min(x.measureText(role).width + 40, 650), 42, d.accent, d.round ? 21 : 5);
-    text(role, left + 20, 280, 25, ["#8c1c2b", "#111111"].includes(d.accent) ? "#fff" : "#111", 610);
-    const info = [[staff ? "STAFF NUMBER" : "ID NUMBER", p.number], [staff ? "DEPARTMENT" : "CLASS", p.group], ["GENDER", (p.gender || "").toUpperCase()], staff ? ["PHONE", p.phone] : ["DATE OF BIRTH", p.birth]];
-    if (staff && p.classled) info.push(null, ["CLASS TEACHER OF", p.classled]);
-    else if (!staff && sectionOf(p.group)) info.push(null, ["SECTION", sectionOf(p.group)]);
-    info.forEach((item, i) => {
-      if (!item) return;
-      const [label, value] = item, l = i % 2 ? left + 330 : left, t = 325 + Math.floor(i / 2) * 80;
-      text(label, l, t, 17, d.label, 300, 700);
-      const many = label === "PHONE" || label === "DEPARTMENT" ? splitPhones(value) : [];
-      if (many.length > 1) many.slice(0, 3).forEach((n, j) => text(n, l, t + 22 + j * 20, 21, d.ink, 300));
-      else text(value || "-", l, t + 34, 30, d.ink, 300);
-    });
-    ink(holder, left, 478, 280, 64);
-    box(left, 545, 280, 2, d.ink); text("Holder's signature", left + 140, 567, 16, d.ink, 270, 700, "center");
-    text(words, 505, 619, 23, "#fff", 950, 700, "center");
-  } else {
-    const qx = d.rail ? 23 : d.right ? 38 : 729, qy = d.rail ? 160 : 192, left = d.rail ? 325 : d.right ? 338 : 38;
-    ["This card is the property of " + title + ".", "It is not transferable. If found, please", "return it to the school."]
-      .forEach((line, i) => text(line, left, 200 + i * 36, 25, d.ink, 635, 700));
-    box(left, 298, 620, 56, grad(left, 0, left + 620, 0, d.head), 28);
-    box(left + 10, 303, 46, 46, "#18bd58", 23); text("✆", left + 33, 337, 32, "#fff", 40, 800, "center");
-    text("Reach out to the school on:", left + 72, 336, 27, "#fff", 525);
-    text(school.contactNumber || "[SCHOOL CONTACT NUMBER]", left + 310, 398, 36, d.ink, 610, 900, "center");
-    [["DATE ISSUED", p.issued, left], ["EXPIRY DATE", p.expiry, left + 340]].forEach(([label, v, l]) => { text(label, l, 435, 17, d.label, 260, 900); text(day(v), l, 470, 29, d.ink, 260, 900); });
-    if (p.emergency) text("Emergency: " + p.emergency, left, 505, 20, d.ink, 300);
-    ink(head, left + 320, 486, 180, 62); ink(stamp, left + 505, 480, 115, 74);
-    box(left + 160, 552, 460, 2, d.ink); text("HEADTEACHER'S SIGNATURE & OFFICIAL SCHOOL STAMP", left + 390, 570, 14, d.ink, 455, 800, "center");
-    box(qx - 7, qy - 7, 258, 258, d.accent, 18); box(qx, qy, 244, 244, "#fff", 10);
-    if (qr) x.drawImage(qr, qx + 11, qy + 11, 222, 222);
-    box(qx, qy + 268, 244, 46, d.rail ? "#fff" : fill, 23);
-    text("SCAN TO VERIFY", qx + 122, qy + 299, 23, d.rail ? d.head[0] : "#fff", 224, 900, "center");
-    if (p.code) text(p.code, qx + 122, qy + 345, 23, d.rail ? "#fff" : d.ink, 250, 900, "center");
-    text(title + " DIGITAL CARD", 505, 619, 23, "#fff", 950, 900, "center");
-  }
-  return c;
-}
-
 // Draws one side of the card at print quality (1011 x 638 = 85.6 x 54 mm at 300 dpi)
 const FONT = "Montserrat, system-ui, sans-serif", NAVY = "#0b1a3a", BLUE = "#1f4592", GOLD = "#f2b705";
 function loadImg(src) {
@@ -1033,8 +888,6 @@ function loadImg(src) {
   });
 }
 async function drawCard(side, p, school, qr) {
-  const design = ID_DESIGNS[chosenDesign()];
-  if (design) return drawDesign(design, side, p, school, qr);
   const [logo, photo, holder, stamp, head] = await Promise.all([school.logo, p.photo, p.signature, school.stamp, school.headSign].map(loadImg));
   const c = document.createElement("canvas"); c.width = 1011; c.height = 638;
   const title = school.name || SCHOOL_NAME, motto = school.name ? school.motto || "" : MOTTO, words = school.name ? school.values || "" : VALUES;
@@ -1318,13 +1171,6 @@ async function verify(token) {
       doc.addImage(back.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 85.6, 54);
       doc.save(file + ".pdf");
     });
-          const picker = designPicker(() => run(async () => {
-            for (const [canvas, side] of [[front, "front"], [back, "back"]]) {
-              const next = await drawCard(side, p, school, qr), x = canvas.getContext("2d");
-              x.clearRect(0, 0, 1011, 638); x.drawImage(next, 0, 0);
-            }
-          }));
-          front.before(picker);
           $("verify").append(image, pdf, button("✏️ Edit this information", () => location.href = "?edit=" + token));
           if (p.type === "Staff" && p.active && !(p.expiry && p.expiry < today))
             ["Sign in", "Sign out"].forEach(action => $("verify").append(button(action, () => run(async () => {
