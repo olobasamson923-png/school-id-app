@@ -842,12 +842,12 @@ async function drawCard(side, p, school, qr) {
     text(day(p.expiry), 385, 477, 30, NAVY, 250, 900);
 
     const sos = p.emergency ? "Emergency: " + p.emergency : "";
-    if (sos) { text("Emergency:", 48, 508, 20, NAVY, 240, 900); text(p.emergency, 48, 532, 20, NAVY, 240, 900); }
+    if (sos) text(sos, 48, 522, 20, NAVY, 250, 900);
 
     // Extended headteacher signature and official stamp area.
     // Positioned below the emergency contact line and above the footer.
     fit(head, 385, 508, 250, 46);
-    fit(stamp, 248, 488, 180, 66); // centred between the dates
+    fit(stamp, 305, 488, 150, 66); // right of the one-line emergency number
     x.fillStyle = NAVY; x.fillRect(190, 556, 455, 2);
     text("HEADTEACHER'S SIGNATURE & OFFICIAL SCHOOL STAMP", 417, 572, 14, NAVY, 455, 800, "center");
 
