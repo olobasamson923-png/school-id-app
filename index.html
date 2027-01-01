@@ -52,6 +52,7 @@ main.wide{max-width:1040px}
 #focusNote{margin:8px 0}
 .log{max-height:260px;overflow:auto;font-size:.9rem}.log p{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
 @media(min-width:760px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}}
+#styleButtons button[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -66,6 +67,14 @@ main.wide{max-width:1040px}
   <button id="loginBtn">Log in</button>
 </section>
 <section id="dash" hidden>
+  <details id="styleBox">
+    <summary>Choose ID card design</summary>
+    <label>School <select id="styleSchool"></select></label>
+    <div id="styleButtons" class="tools"></div>
+    <div id="stylePreview"></div>
+    <p id="styleState" role="status"></p>
+    <button type="button" id="styleSave">Save this design</button>
+  </details>
   <details>
     <summary>Add a student or staff</summary>
     <select id="school"></select>
@@ -887,7 +896,159 @@ function loadImg(src) {
     const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src;
   });
 }
-async function drawCard(side, p, school, qr) {
+// ID card designs: "Classic" is the original, plus nine more (all horizontal, QR on the back)
+// name, dark, accent, paper, header art, photo side, photo corner radius
+const STYLES = [["Classic"],
+  ["Royal Wave","#2b1055","#ffc93c","#faf7ff","wave",0,24],
+  ["Emerald Crest","#064e3b","#f4c95d","#f3fbf7","arcs",1,120],
+  ["Crimson Edge","#8a0f24","#ffd166","#fff7f7","slash",0,6],
+  ["Ocean Breeze","#03506f","#5ee0d2","#f2fbfd","bubbles",1,30],
+  ["Sunset Glow","#9a3412","#ffd23f","#fff8ef","rays",0,120],
+  ["Black Gold","#16161d","#e8b84a","#fbf8f0","stripes",1,6],
+  ["Purple Pulse","#5b136e","#ff9ecb","#fdf6fc","chevrons",0,30],
+  ["Tech Blue","#0a2a66","#38d5ff","#f3f7ff","dots",1,16],
+  ["Forest Lime","#1f3d1a","#b7e443","#f7fbef","split",0,120]];
+const styleKey = school => "cardStyle:" + (school.name || "");
+const savedStyle = school => { try { return +localStorage.getItem(styleKey(school)) || 0; } catch (e) { return 0; } };
+
+async function drawCard(side, p, school, qr, style = savedStyle(school)) {
+  if (!STYLES[style] || !style) return drawClassic(side, p, school, qr);
+  const [, dark, accent, paper, art, right, radius] = STYLES[style];
+  const [logo, photo, holder, stamp, head] = await Promise.all([school.logo, p.photo, p.signature, school.stamp, school.headSign].map(loadImg));
+  const c = document.createElement("canvas"); c.width = 1011; c.height = 638;
+  const x = c.getContext("2d"), staff = p.type === "Staff", title = school.name || SCHOOL_NAME;
+  const motto = school.name ? school.motto || "" : MOTTO, words = school.name ? school.values || "" : VALUES;
+  const text = (t, a, b, size, color = dark, max = 900, align = "left", weight = 800) => {
+    t = String(t); x.fillStyle = color; x.textAlign = align;
+    do { x.font = weight + " " + size + "px " + FONT; } while (x.measureText(t).width > max && --size > 12);
+    x.fillText(t, a, b, max);
+  };
+  const box = (a, b, w, h, r, color) => { x.fillStyle = color; x.beginPath(); x.roundRect(a, b, w, h, r); x.fill(); };
+  const dot = (a, b, r, color) => { x.fillStyle = color; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
+  const poly = (color, ...pts) => { x.fillStyle = color; x.beginPath(); pts.forEach(q => x.lineTo(...q)); x.fill(); };
+  const fit = (img, a, b, w, h) => {
+    if (!img) return;
+    const r = Math.min(w / img.width, h / img.height);
+    x.save(); x.globalCompositeOperation = "multiply";
+    x.drawImage(img, a + (w - img.width * r) / 2, b + (h - img.height * r) / 2, img.width * r, img.height * r); x.restore();
+  };
+  box(0, 0, 1011, 638, 0, paper);
+  x.globalAlpha = .07; dot(right ? 0 : 1011, 576, 300, dark); dot(right ? 0 : 1011, 576, 190, accent); x.globalAlpha = 1;
+
+  // header with this design's own artwork
+  x.save(); x.beginPath(); x.rect(0, 0, 1011, 160); x.clip();
+  box(0, 0, 1011, 160, 0, dark);
+  x.globalAlpha = .3; x.strokeStyle = accent; x.lineWidth = 14;
+  if (art === "wave") { x.beginPath(); x.moveTo(0, 130); x.bezierCurveTo(300, 40, 650, 210, 1011, 60); x.stroke(); x.beginPath(); x.moveTo(0, 165); x.bezierCurveTo(300, 80, 650, 240, 1011, 100); x.stroke(); }
+  if (art === "arcs") for (let r = 60; r < 330; r += 45) { x.beginPath(); x.arc(1011, 0, r, 0, 7); x.stroke(); }
+  if (art === "slash") for (const a of [700, 790, 880]) poly(accent, [a + 80, 0], [a + 130, 0], [a + 50, 160], [a, 160]);
+  if (art === "bubbles") for (const [a, b, r] of [[880, 40, 80], [970, 130, 55], [770, 140, 40], [720, 20, 22]]) dot(a, b, r, accent);
+  if (art === "rays") for (let a = 0; a < 6.3; a += .35) poly(accent, [930, 160], [930 + 420 * Math.cos(a), 160 - 420 * Math.sin(a)], [930 + 420 * Math.cos(a + .15), 160 - 420 * Math.sin(a + .15)]);
+  if (art === "stripes") for (let b = 18; b < 160; b += 30) box(730 + b, b, 281, 8, 4, accent);
+  if (art === "chevrons") for (let a = 730; a < 1000; a += 70) { x.beginPath(); x.moveTo(a, 0); x.lineTo(a + 60, 80); x.lineTo(a, 160); x.stroke(); }
+  if (art === "dots") for (let a = 750; a < 1011; a += 28) for (let b = 14; b < 160; b += 28) dot(a, b, 5, accent);
+  if (art === "split") poly(accent, [760, 0], [1011, 0], [1011, 160], [670, 160]);
+  x.restore();
+  box(0, 160, 1011, 8, 0, accent);
+  dot(86, 80, 60, accent); dot(86, 80, 53, "#fff");
+  if (logo) fit(logo, 44, 38, 84, 84); else text(title.split(/\s+/).map(w => w[0]).join("").slice(0, 3), 86, 92, 34, dark, 80, "center");
+  text(title.toUpperCase(), 165, 82, 48, "#fff", 800, "left", 900);
+  text(motto, 167, 124, 25, "#fff", 760, "left", 700);
+  box(0, 584, 1011, 54, 0, dark); box(0, 578, 1011, 6, 0, accent);
+
+  if (side === "front") {
+    const px = right ? 731 : 45, X = right ? 45 : 320;
+    box(px - 7, 193, 249, 299, radius + 7, accent);
+    box(px, 200, 235, 285, radius, "#e3e8f0");
+    if (photo) {
+      x.save(); x.beginPath(); x.roundRect(px, 200, 235, 285, radius); x.clip();
+      const r = Math.max(235 / photo.width, 285 / photo.height);
+      x.drawImage(photo, px + (235 - photo.width * r) / 2, 200 + (285 - photo.height * r) / 2, photo.width * r, photo.height * r); x.restore();
+    } else text("PHOTO", px + 117, 352, 28, dark, 200, "center");
+    box(px, 508, 235, 50, 25, dark);
+    text(staff ? "STAFF ID CARD" : "STUDENT ID CARD", px + 117, 541, 21, "#fff", 215, "center");
+    text("FULL NAME", X, 201, 16);
+    const name = nameParts(p.surname, p.given, p.other, p.name).filter(Boolean).join(" ") || p.name || "-";
+    text(name.toUpperCase(), X, 244, 44, dark, 645, "left", 900);
+    const role = (staff ? p.position || "Staff Member" : "Student").toUpperCase();
+    x.font = "800 24px " + FONT;
+    box(X, 262, Math.min(x.measureText(role).width + 36, 645), 42, 21, accent);
+    text(role, X + 18, 291, 24, dark, 609);
+    [[staff ? "STAFF NUMBER" : "ID NUMBER", p.number], [staff ? "DEPARTMENT" : "CLASS", p.group], ["GENDER", (p.gender || "").toUpperCase()], staff ? ["PHONE", p.phone] : ["DATE OF BIRTH", p.birth]].forEach(([label, value], i) => {
+      const a = X + (i % 2) * 340, b = i < 2 ? 340 : 425;
+      text(label, a, b, 17, dark, 300, "left", 700);
+      const many = label === "PHONE" || label === "DEPARTMENT" ? splitPhones(value) : [];
+      if (many.length > 1) many.slice(0, 3).forEach((n, j) => text(n, a, b + 22 + j * 20, 20, "#111", 300));
+      else text(value || "-", a, b + 35, 30, "#111", 300);
+    });
+    const extra = staff ? p.classled : sectionOf(p.group);
+    if (extra) { text(staff ? "CLASS TEACHER OF" : "SECTION", X + 340, 510, 17, dark, 300); text(extra, X + 340, 545, 27, "#111", 300); }
+    fit(holder, X, 478, 270, 68);
+    box(X, 549, 270, 2, 0, dark); text("Holder's signature", X + 135, 569, 16, dark, 270, "center", 700);
+    text(words, 505, 619, 22, "#fff", 950, "center", 700);
+  } else {
+    // QR code is on the back
+    const q = right ? 38 : 693, X = right ? 358 : 42;
+    ["This card is the property of " + title + ".", "It is not transferable. If found,", "please return it to the school."].forEach((l, i) => text(l, X, 210 + i * 34, 23, "#111", 610));
+    box(X, 315, 610, 62, 31, dark);
+    text("CALL THE SCHOOL", X + 28, 353, 18, accent, 200);
+    text(school.contactNumber || "[SCHOOL CONTACT NUMBER]", X + 245, 358, 31, "#fff", 340);
+    const day = v => v ? v.split("-").reverse().join("/") : "-";
+    [["DATE ISSUED", p.issued, X], ["EXPIRY DATE", p.expiry, X + 310]].forEach(([l, v, a]) => { text(l, a, 412, 17); text(day(v), a, 445, 29, "#111", 260); });
+    if (p.emergency) text("Emergency: " + p.emergency, X, 477, 20, "#111", 290);
+    fit(head, X + 20, 484, 260, 62); fit(stamp, X + 320, 462, 160, 86);
+    box(X, 549, 610, 2, 0, dark); text("HEADTEACHER'S SIGNATURE & OFFICIAL SCHOOL STAMP", X + 305, 569, 14, dark, 610, "center");
+    box(q, 190, 280, 280, 18, accent); box(q + 9, 199, 262, 262, 8, "#fff");
+    if (qr) x.drawImage(qr, q + 21, 211, 238, 238);
+    box(q + 15, 486, 250, 46, 23, dark); text("SCAN TO VERIFY", q + 140, 518, 24, "#fff", 230, "center");
+    if (p.code) text(p.code, q + 140, 566, 23, dark, 280, "center");
+    text(title.toUpperCase() + " DIGITAL CARD", 505, 619, 22, "#fff", 950, "center");
+  }
+  return c;
+}
+
+// Design picker: view any style (front and back), then save the one to print
+let pickedStyle = 0, previewRun = 0;
+async function styleSchoolData() {
+  const id = $("styleSchool").value;
+  if (!id) return {};
+  const d = await schoolDoc(id).get();
+  return d.exists ? d.data() : {};
+}
+async function previewStyle(n) {
+  const turn = ++previewRun;
+  pickedStyle = n;
+  [...$("styleButtons").children].forEach((b, i) => b.setAttribute("aria-pressed", i === n));
+  const school = await styleSchoolData();
+  const sample = { type: "Student", name: "UWASE GRACE", surname: "UWASE", given: "GRACE", number: "SAMPLE-001", group: "P5", gender: "Female", birth: "12/03/2016", issued: "2027-01-01", expiry: "2027-12-31", code: "SAMPLE" };
+  const temp = document.createElement("div");
+  new QRCode(temp, { text: location.origin + location.pathname, width: 480, height: 480 });
+  const sides = [];
+  for (const side of ["front", "back"]) sides.push(await drawCard(side, sample, school, temp.querySelector("canvas"), n));
+  if (turn !== previewRun) return;
+  sides.forEach(c => c.className = "side");
+  $("stylePreview").replaceChildren(...sides);
+  $("styleState").textContent = STYLES[n][0] + (n === savedStyle(school) ? " is saved for printing." : " is a preview. Tap Save to print with it.");
+}
+$("styleButtons").append(...STYLES.map(([name, dark, , ], i) => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = name;
+  b.style.background = dark || NAVY; b.style.borderBottom = "6px solid " + (STYLES[i][2] || GOLD);
+  b.onclick = () => previewStyle(i);
+  return b;
+}));
+async function openStyles() {
+  $("styleSchool").innerHTML = $("schoolPick").innerHTML;
+  previewStyle(savedStyle(await styleSchoolData()));
+}
+$("styleBox").ontoggle = () => { if ($("styleBox").open) openStyles(); };
+$("styleSchool").onchange = async () => previewStyle(savedStyle(await styleSchoolData()));
+$("styleSave").onclick = async () => {
+  const school = await styleSchoolData();
+  try { localStorage.setItem(styleKey(school), pickedStyle); } catch (e) { return say("This browser could not save the design."); }
+  $("styleState").textContent = STYLES[pickedStyle][0] + " is saved for printing.";
+};
+
+async function drawClassic(side, p, school, qr) {
   const [logo, photo, holder, stamp, head] = await Promise.all([school.logo, p.photo, p.signature, school.stamp, school.headSign].map(loadImg));
   const c = document.createElement("canvas"); c.width = 1011; c.height = 638;
   const title = school.name || SCHOOL_NAME, motto = school.name ? school.motto || "" : MOTTO, words = school.name ? school.values || "" : VALUES;
