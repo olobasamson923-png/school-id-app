@@ -311,7 +311,27 @@ function barChart(id, values) {
   });
   $(id).replaceChildren(...rows.length ? rows : [el("p", "muted", "Add a record to see this chart.")]);
 }
+function drawExtras() {
+  $("today").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const skip = ["Expiring within 30 days", "Deactivated ID"];
+  const active = students.filter(s => s.active !== "false");
+  const ready = active.filter(s => !Object.entries(ISSUES).some(([name, test]) => !skip.includes(name) && test(s))).length;
+  const pct = active.length ? Math.round(100 * ready / active.length) : 0;
+  const line = el("div", "bar"), fill = el("i");
+  fill.style.setProperty("--p", pct + "%");
+  line.append(el("span", "", ready + " of " + active.length + " active IDs complete"), el("strong", "", pct + "%"), fill);
+  $("readiness").replaceChildren(line);
+  const limit = isoDay(new Date(Date.now() + 30 * 864e5));
+  const due = active.filter(s => s.expiry && s.expiry <= limit).sort((a, b) => a.expiry.localeCompare(b.expiry)).slice(0, 6);
+  $("expiries").replaceChildren(...due.length ? due.map(s => {
+    const b = button("", () => { setFocus(""); $("search").value = s.name; show(); openTab("Records"); });
+    b.type = "button"; b.className = "todo";
+    b.append(el("span", "", s.name), el("strong", "", s.expiry.split("-").reverse().join("/")));
+    return b;
+  }) : [el("p", "muted", "No IDs expired or expiring in the next 30 days.")]);
+}
 function drawDashboard() {
+  drawExtras();
   $("kpis").innerHTML = $("stats").innerHTML;
   barChart("bySection", students.map(s => personSection(s) || "Not set"));
   barChart("byGender", students.map(s => (s.gender || "Not set").toUpperCase()));
@@ -353,12 +373,22 @@ function buildDashboard() {
     p.tab = tab; panels[name] = p; nav.append(tab);
   });
   const home = panels.Dashboard;
-  home.innerHTML = `<div id="kpis" class="stats"></div>
+  home.innerHTML = `<div class="panel-box"><h2>Overview</h2><p id="today" class="muted"></p><div id="quick" class="tools"></div></div>
+    <div id="kpis" class="stats"></div>
+    <div class="cols"><div class="panel-box"><h2>ID card readiness</h2><div id="readiness"></div></div>
+    <div class="panel-box"><h2>Expired and expiring IDs</h2><div id="expiries"></div></div></div>
     <div class="cols"><div class="panel-box"><h2>Needs attention</h2><div id="todos"></div></div>
     <div class="panel-box"><h2>Staff attendance</h2><input id="attDate" type="date" aria-label="Attendance date"><p id="attSummary" class="muted"></p><div id="attLog" class="log"></div></div></div>
     <div class="cols"><div class="panel-box"><h2>Education sections</h2><div id="bySection"></div></div>
     <div class="panel-box"><h2>Gender</h2><div id="byGender"></div></div>
     <div class="panel-box"><h2>Schools</h2><div id="bySchool"></div></div></div>`;
+  [["Add new record", () => openTab("Add")],
+   ["View all records", () => { setFocus(""); openTab("Records"); }],
+   ["Export records (CSV)", () => $("exportCsvBtn").click()],
+   ["Download backup", () => $("backupBtn").click()]].forEach(([label, action]) => {
+    const b = button(label, action); b.type = "button";
+    home.querySelector("#quick").append(b);
+  });
   const note = button("", () => setFocus(""));
   note.id = "focusNote"; note.hidden = true;
   let node = $("search");
@@ -812,14 +842,14 @@ async function drawCard(side, p, school, qr) {
     text(day(p.expiry), 385, 477, 30, NAVY, 250, 900);
 
     const sos = p.emergency ? "Emergency: " + p.emergency : "";
-    if (sos) text(sos, 48, 510, 21, NAVY, 590, 900);
+    if (sos) { text("Emergency:", 48, 508, 20, NAVY, 240, 900); text(p.emergency, 48, 532, 20, NAVY, 240, 900); }
 
     // Extended headteacher signature and official stamp area.
     // Positioned below the emergency contact line and above the footer.
-    fit(head, 205, 518, 270, 42);
-    fit(stamp, 385, 478, 180, 80);
-    x.fillStyle = NAVY; x.fillRect(190, 562, 455, 2);
-    text("HEADTEACHER'S SIGNATURE & OFFICIAL SCHOOL STAMP", 417, 578, 14, NAVY, 455, 800, "center");
+    fit(head, 385, 508, 250, 46);
+    fit(stamp, 248, 488, 180, 66); // centred under the date divider
+    x.fillStyle = NAVY; x.fillRect(190, 556, 455, 2);
+    text("HEADTEACHER'S SIGNATURE & OFFICIAL SCHOOL STAMP", 417, 572, 14, NAVY, 455, 800, "center");
 
     // Single QR code in a gold security frame.
     x.save(); x.shadowColor = "#0b1a3a40"; x.shadowBlur = 20; x.shadowOffsetY = 7;
