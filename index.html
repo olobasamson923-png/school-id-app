@@ -94,12 +94,14 @@ main.wide{max-width:1040px}
     <label>School logo (displayed in the system header and on both sides of ID cards) <input id="logo" type="file" accept="image/*"></label>
     <label>School stamp <input id="stamp" type="file" accept="image/*"></label>
     <label>Headteacher's signature <input id="headSign" type="file" accept="image/*"></label>
+    <label>Administrator's signature (for staff certificates) <input id="adminSign" type="file" accept="image/*"></label>
     <button id="schoolBtn">Save school images</button>
     <p><strong>Remove saved school images</strong></p>
     <p>Choose a removal button to clear the saved image for the selected school. This does not delete student records or other school settings.</p>
     <button type="button" id="deleteLogoBtn">Delete school logo</button>
     <button type="button" id="deleteStampBtn">Delete school stamp</button>
     <button type="button" id="deleteHeadSignBtn">Delete Headteacher's signature</button>
+    <button type="button" id="deleteAdminSignBtn">Delete Administrator's signature</button>
   </details>
   <details>
     <summary>Certificates</summary>
@@ -1054,7 +1056,7 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken + "&cert=" + level + "&k=" + key, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
   const qr = holder.querySelector("canvas");
   const teacher = staff ? null : teacherOf(s);
-  const [logo, stamp, head, photo, sign] = await Promise.all([school.logo, school.stamp, school.headSign, s.photo, teacher?.signature].map(loadImg));
+  const [logo, stamp, head, photo, sign] = await Promise.all([school.logo, school.stamp, school.headSign, s.photo, staff ? school.adminSign : teacher?.signature].map(loadImg));
   const [dark, shades, tint, edge, pattern] = DESIGNS[$("certDesign").value] || DESIGNS["Classic Navy"];
   const c = document.createElement("canvas"); c.width = 2339; c.height = 1654;
   const x = c.getContext("2d"), mid = 1169, SERIF = "Georgia, 'Times New Roman', serif", INK = "#14213d", GOLD2 = "#a8842c";
@@ -1377,10 +1379,10 @@ $("newSchoolBtn").onclick = () => run(async () => {
 });
 $("schoolBtn").onclick = () => run(async () => {
   const data = { contactNumber: $("schoolContact").value.trim() };
-  for (const k of ["logo", "stamp", "headSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
+  for (const k of ["logo", "stamp", "headSign", "adminSign"]) if ($(k).files[0]) data[k] = await fit($(k).files[0]);
   await schoolDoc($("schoolPick").value).set(data, { merge: true });
   await lockSchool();
-  $("logo").value = ""; $("stamp").value = ""; $("headSign").value = "";
+  $("logo").value = ""; $("stamp").value = ""; $("headSign").value = ""; $("adminSign").value = "";
   say("School settings saved. The selected school's logo, stamp and signature settings have been updated.");
 });
 async function deleteSchoolImage(field, label) {
@@ -1394,6 +1396,7 @@ async function deleteSchoolImage(field, label) {
 }
 $("deleteLogoBtn").onclick = () => deleteSchoolImage("logo", "school logo");
 $("deleteStampBtn").onclick = () => deleteSchoolImage("stamp", "school stamp");
+$("deleteAdminSignBtn").onclick = () => deleteSchoolImage("adminSign", "Administrator's signature");
 $("deleteHeadSignBtn").onclick = () => deleteSchoolImage("headSign", "Headteacher's signature");
 $("addBtn").onclick = async () => {
   const data = {};
