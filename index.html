@@ -473,7 +473,7 @@ function show() {
     qr.before(button("View ID card", () => run(async () => {
       await publish(s);
       const fresh = students.find(x => x.ref.id === s.ref.id);
-      location.href = "?v=" + fresh.verifytoken;
+      location.href = "?v=" + fresh.verifytoken + "&view=admin";
     })));
     qr.id = "qr-" + s.ref.id;
     if (s.cardtype !== "Staff") card.append(certBox(s));
@@ -892,14 +892,20 @@ async function verify(token) {
     const front = await drawCard("front", p, school, qr), back = await drawCard("back", p, school, qr);
     front.className = back.className = "side";
 
-    // Prominent authenticity banner shown immediately when the QR code is scanned.
-    const genuine = document.createElement("div");
-    genuine.textContent = "✓ GENUINE DIGITAL CARD";
-    genuine.setAttribute("role", "heading");
-    genuine.setAttribute("aria-level", "2");
-    genuine.style.cssText = "background:#f2b705;color:#0b1a3a;border:2px solid #d49a00;border-radius:10px;padding:13px 16px;margin:12px 0;text-align:center;font-weight:900;font-size:clamp(18px,4vw,24px);letter-spacing:.4px;box-shadow:0 3px 10px #14284b20";
-    const status = document.createElement("p"); status.className = "big";
-    status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ AUTHENTIC — VALID ID";
+    // Scanned view: only the front and back of the card.
+    // A warning still appears if the card is revoked or expired.
+    const warning = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "";
+    const status = document.createElement("p"); status.className = "big"; status.textContent = warning;
+    document.querySelector("header").hidden = true;
+    $("verify").replaceChildren(...(warning ? [status] : []), front, back); say("");
+    // Only a logged-in admin gets extra buttons
+    const stop = auth.onAuthStateChanged(async user => {
+      if (!user) return;
+      stop();
+      try {
+        if (!(await db.collection("admins").doc(user.uid).get()).exists) return;
+        // Opened with "View ID card" (not by scanning): show the admin buttons
+        if (new URLSearchParams(location.search).get("view") === "admin") {
     const file = (p.number || "id").replace(/[^a-z0-9]+/gi, "-") + "-card";
     const image = button("⬇ Save ID card (image)", () => {
       const all = document.createElement("canvas"); all.width = 1011; all.height = 1306;
@@ -915,20 +921,13 @@ async function verify(token) {
       doc.addImage(back.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 85.6, 54);
       doc.save(file + ".pdf");
     });
-    const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
-    $("verify").replaceChildren(genuine, status, code, front, back, image, pdf); say("");
-    // Only a logged-in admin sees the edit button
-    const stop = auth.onAuthStateChanged(async user => {
-      if (!user) return;
-      stop();
-      try {
-        if (!(await db.collection("admins").doc(user.uid).get()).exists) return;
+          $("verify").append(image, pdf, button("✏️ Edit this information", () => location.href = "?edit=" + token));
+        }
         if (p.type === "Staff" && p.active && !(p.expiry && p.expiry < today))
           ["Sign in", "Sign out"].forEach(action => $("verify").append(button(action, () => run(async () => {
             await db.collection("attendance").add({ token, number: p.number, name: p.name, action, at: firebase.firestore.FieldValue.serverTimestamp() });
             say(p.name + ": " + action.toLowerCase() + " recorded at " + new Date().toLocaleTimeString());
           }))));
-          $("verify").append(button("✏️ Edit this information", () => location.href = "?edit=" + token));
       } catch (e) {}
     });
   } catch (e) { say("Couldn't check this ID. Check your internet and reload."); }
