@@ -80,6 +80,10 @@ main.wide{max-width:1040px}
     <div id="studentPhone"></div>
     <label>Photo <input id="photo" type="file" accept="image/*"></label>
     <button id="addBtn">Add</button>
+    <p><strong>Add many students at once</strong> (they join the school chosen above)</p>
+    <button type="button" id="templateBtn">Download spreadsheet template</button>
+    <label>Filled template, saved as CSV <input id="importFile" type="file" accept=".csv"></label>
+    <button type="button" id="importBtn">Add these students</button>
   </details>
   <details>
     <summary>System school logo, stamp and signature settings</summary>
@@ -420,9 +424,12 @@ function buildDashboard() {
 }
 
 // One PDF with the front and back of every active card currently shown in Records
-async function downloadAllCards() {
+async function downloadAllCards(records) {
   if (!window.jspdf) return say("Couldn't load the PDF tool. Reload and try again.");
-  const list = shown.filter(s => s.active !== "false");
+  // sorted like the folders: school, students or staff, class, name
+  const rank = s => [schoolName(s.school), s.cardtype === "Staff" ? 1 : 0, s.cardtype === "Staff" ? 0 : levelOf(s["class"] || ""), classKey(s["class"]), s.studentname || ""];
+  const list = (Array.isArray(records) ? records : shown).filter(s => s.active !== "false")
+    .sort((a, b) => { const x = rank(a), y = rank(b); return x.map((v, i) => String(v).localeCompare(String(y[i]), undefined, { numeric: true })).find(n => n) || 0; });
   if (!list.length) return say("No active ID cards to download.");
   if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
   const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: [85.6, 54] });
@@ -502,6 +509,116 @@ function show() {
   drawDashboard();
 }
 
+function showMissing(list, box) {
+  const rows = list.map(([s]) => {
+    const gaps = [["photo", "photo"], ["gender", "gender"], ["dateofbirth", "date of birth"], ["admissionnumber", "ID number"]].filter(([k]) => !s[k]).map(([, n]) => n);
+    return gaps.length ? el("p", "", s.studentname + ": " + gaps.join(", ")) : null;
+  }).filter(Boolean);
+  box.replaceChildren(...rows.length ? rows : [el("p", "", "Nothing is missing in this class.")]);
+}
+// The last ten class moves and imports, remembered on this device
+const history10 = () => { try { return JSON.parse(localStorage.getItem("classUndo")) || []; } catch { return []; } };
+const keepHistory = list => { try { localStorage.setItem("classUndo", JSON.stringify(list.slice(-10))); } catch {} };
+const remember = entry => keepHistory([...history10().filter(e => e.time !== entry.time), entry]);
+function undoLast() {
+  const all = history10(), entry = all[all.length - 1];
+  if (!entry) return say("There is nothing to undo on this device.");
+  if (!confirm("Undo: " + entry.title + "?" + (entry.type === "import" ? "\n\nThe students added by that import will be deleted, including any changes made to them since." : ""))) return;
+  run(async () => {
+    await load();
+    let done = 0;
+    try {
+      for (const item of entry.items) {
+        const s = students.find(o => o.ref.id === item.id);
+        if (!s) continue;
+        if (entry.type === "import") {
+          if (s.verifytoken) await db.collection("verify").doc(s.verifytoken).delete();
+          await s.ref.delete();
+        } else {
+          if (s["class"] !== entry.to) continue; // changed since, so leave it
+          await s.ref.update({ [item.field]: item.from });
+          s["class"] = item.from;
+          if (s.verifytoken) await publish(s, {}, false);
+        }
+        done++;
+      }
+      keepHistory(all.slice(0, -1));
+    } finally { await load(); }
+    say("Undone: " + done + " students " + (entry.type === "import" ? "removed." : "moved back."));
+  }, "Undoing...");
+}
+function moveClass(list, from) {
+  const people = students.filter(s => s.cardtype !== "Staff" && s.active !== "false" && list.some(o => (o.school || "") === (s.school || "")) && classKey(s["class"]) === classKey(from));
+  const to = (prompt("Move the " + people.length + " active students of " + from + " to which class?", from.replace(/\d+/, n => +n + 1)) || "").trim();
+  if (!to || classKey(to) === classKey(from)) return;
+  const there = students.filter(s => s.cardtype !== "Staff" && s.active !== "false" && (s.school || "") === (people[0]?.school || "") && classKey(s["class"]) === classKey(to)).length;
+  if (!confirm("Move " + people.length + " students from " + from + " to " + to + "?" + (there ? "\n\nWARNING: " + to + " already has " + there + " students and the two groups will mix. Move the highest class first." : ""))) return;
+  run(async () => {
+    let done = 0;
+    const entry = { type: "move", time: Date.now(), title: "move " + from + " to " + to, to, items: [] };
+    try {
+      for (const s of people) {
+        const field = Object.keys(s.raw).find(k => clean(k) === "class") || "class";
+        entry.items.push({ id: s.ref.id, field, from: s["class"] });
+        remember(entry);
+        await s.ref.update({ [field]: to });
+        s["class"] = to;
+        if (s.verifytoken) await publish(s, {}, false);
+        done++;
+      }
+    } finally { await load(); }
+    say(done + " students moved to " + to + ".");
+  }, "Moving class...");
+}
+// Comma or semicolon separated text, with quoted values
+function readCsv(text) {
+  text = text.replace(/^\ufeff/, "");
+  const first = text.split("\n")[0], sep = first.split(";").length > first.split(",").length ? ";" : ",";
+  const rows = [[""]]; let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], row = rows[rows.length - 1];
+    if (c === '"' && quoted && text[i + 1] === '"') { row[row.length - 1] += c; i++; }
+    else if (c === '"') quoted = !quoted;
+    else if (c === sep && !quoted) row.push("");
+    else if (c === "\n" && !quoted) rows.push([""]);
+    else if (c !== "\r") row[row.length - 1] += c;
+  }
+  return rows.filter(r => r.some(v => v.trim()));
+}
+const IMPORT_COLUMNS = ["surname", "givenName", "otherName", "class", "gender", "dateOfBirth", "admissionNumber"];
+$("templateBtn").onclick = () => downloadData("\ufeff" + IMPORT_COLUMNS.join(",") + "\r\n", "students-template.csv", "text/csv;charset=utf-8");
+$("importBtn").onclick = () => run(async () => {
+  const file = $("importFile").files[0];
+  if (!file) return say("Choose the filled CSV file first.");
+  const [head, ...rows] = readCsv(await file.text());
+  const at = IMPORT_COLUMNS.map(k => (head || []).findIndex(h => clean(h) === clean(k)));
+  if (at[0] < 0 || at[3] < 0) return say("The file needs the surname and class columns. Use the template.");
+  const school = $("school").value;
+  if (!confirm("Add up to " + rows.length + " students to " + schoolName(school) + "?")) return;
+  await load();
+  const key = d => (d.school || "") + "|" + (d.studentname + "|" + d["class"]).toLowerCase();
+  const seen = new Set(students.map(key)), skipped = []; let added = 0;
+  const entry = { type: "import", time: Date.now(), title: "spreadsheet import into " + schoolName(school), items: [] };
+  try {
+    for (const [i, row] of rows.entries()) {
+      const d = { cardType: "Student", school, studentPhone: "", active: true, photo: "" };
+      IMPORT_COLUMNS.forEach((k, n) => d[k] = (row[at[n]] || "").trim());
+      d.dateOfBirth = d.dateOfBirth.replace(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/, (m, day, month, year) => year + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0"));
+      d.studentName = fullName(d);
+      const same = key({ school, studentname: d.studentName, class: d["class"] });
+      if (!d.surname || !d["class"] || seen.has(same) || (d.admissionNumber && students.some(o => o.admissionnumber === d.admissionNumber))) { skipped.push(i + 2); continue; }
+      if (!d.admissionNumber) d.admissionNumber = nextCode("Student", school);
+      const ref = await db.collection("STUDENTS").add(d);
+      entry.items.push({ id: ref.id });
+      remember(entry);
+      students.push({ studentname: d.studentName, admissionnumber: d.admissionNumber, cardtype: "Student", school, class: d["class"] });
+      seen.add(same); added++;
+    }
+  } finally { await load(); }
+  $("importFile").value = "";
+  say(added + " students added." + (skipped.length ? " Skipped spreadsheet rows (incomplete or already there): " + skipped.join(", ") + "." : ""));
+}, "Adding students...");
+
 // Records in folders: school, then students and staff apart
 const openFolders = new Set();
 function showFolders(found, cards) {
@@ -531,7 +648,7 @@ function showFolders(found, cards) {
         const picked = list.map(([s]) => s).filter(s => s.active !== "false")
           .map(s => type === "Staff" ? [s, OTHER, { award: $("certStaffAward").value }] : [s, levelOf(s["class"])]).filter(([, level]) => level > -1);
         return saveCerts(picked, $("certYear").value.trim(), "certificates-" + file, true);
-      })), button("Download this folder (CSV)", () => exportRows(list.map(([s]) => s)))];
+      })), button("ID cards for this folder (PDF)", () => run(() => downloadAllCards(list.map(([s]) => s)))), button("Download this folder (CSV)", () => exportRows(list.map(([s]) => s)))];
       inner.append(...actions(rows, type.toLowerCase()));
       if (type === "Staff") inner.append(...rows.map(([, card]) => card));
       else {
@@ -544,7 +661,9 @@ function showFolders(found, cards) {
         const order = ({ list }) => { const n = levelOf(list[0][0]["class"]); return n < 0 ? OTHER + 1 : n; };
         [...classes.values()].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name)).forEach(({ name, list }) => {
           const room = folder(school + "/Students/" + classKey(name), "📁 " + name + " (" + list.length + ")", searching || list.some(([, c]) => c.querySelector("details[open]")));
-          room.append(...actions(list, classKey(name)), ...list.map(([, card]) => card));
+          const report = el("div", "log");
+          room.append(...actions(list, classKey(name)), button("Show missing information", () => showMissing(list, report)), report,
+            button("Move this class up", () => moveClass(list.map(([s]) => s), name)), ...list.map(([, card]) => card));
           inner.append(room);
         });
       }
@@ -553,6 +672,13 @@ function showFolders(found, cards) {
     outer.style.gridColumn = "1 / -1";
     return outer;
   }));
+  if (found.length) {
+    const bar = el("div", "panel-box");
+    const setAll = open => $("list").querySelectorAll("details.panel-box").forEach(d => { d.open = open; });
+    bar.style.gridColumn = "1 / -1";
+    bar.append(button("↩ Undo last move or import", undoLast), button("Open all folders", () => setAll(true)), button("Close all folders", () => { openFolders.clear(); setAll(false); }));
+    $("list").prepend(bar);
+  }
 }
 
 // Once saved, the logo and stamp are locked so they stay the same on every card
