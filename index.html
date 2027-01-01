@@ -1008,7 +1008,7 @@ async function drawCert(s, level, year) {
   line(mid, 595, 800, gold, 8);
   x.fillStyle = color; x.save(); x.translate(mid, 599); x.rotate(Math.PI / 4); x.fillRect(-14, -14, 28, 28); x.restore();
   text("This is to certify that", mid, 710, 44, INK, "italic");
-  text(partsOf(s).filter(Boolean).join(" "), mid, 870, 100, INK, "bold", 1600);
+  text(partsOf(s).filter(Boolean).join(" "), mid, 870, 100, INK, "bold", 1450);
   line(mid, 900, 1300);
   text("Registration No: " + s.admissionnumber, mid, 960, 40);
   text("has successfully completed", mid, 1045, 44, INK, "italic");
@@ -1023,19 +1023,27 @@ async function drawCert(s, level, year) {
   x.lineWidth = 10; x.strokeStyle = gold; x.strokeRect(mid - 115, 1250, 230, 230);
   x.drawImage(qr, mid - 100, 1265, 200, 200);
   text("Scan to verify student", mid, 1518, 28, INK, "italic", 360);
-  // side pictures: open book with a tree (left), stacked books with a scroll (right)
+  // side pictures: graduate (left), stacked books with a scroll (right)
   const shape = (fill, points) => { x.fillStyle = fill; x.beginPath(); points.forEach(([a, b], n) => n ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); };
   const dot = (fill, a, b, r) => { x.fillStyle = fill; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
   const star = (a, b, r) => shape(gold, Array.from({ length: 10 }, (_, n) => { const t = n * Math.PI / 5, d = n % 2 ? r * .45 : r; return [a + d * Math.sin(t), b - d * Math.cos(t)]; }));
-  // open book
-  shape("#6b3f1d", [[170, 1135], [360, 1175], [550, 1135], [590, 1235], [360, 1290], [130, 1235]]);
-  shape("#fff8e6", [[180, 1125], [360, 1165], [360, 1265], [145, 1218]]);
-  shape("#f1e6c8", [[540, 1125], [360, 1165], [360, 1265], [575, 1218]]);
-  shape("#6fae3d", [[195, 1128], [360, 1160], [525, 1128], [550, 1200], [360, 1240], [170, 1200]]);
-  shape("#e8d29a", [[345, 1238], [385, 1234], [470, 1150], [450, 1146]]);
-  // tree
-  shape("#7a4a22", [[292, 1180], [304, 1060], [322, 1060], [334, 1180]]);
-  [["#2f7d32", 265, 1035, 55], ["#2f7d32", 365, 1040, 55], ["#3f9b3a", 315, 990, 70], ["#56ad45", 300, 1045, 55], ["#6fc255", 345, 1000, 38]].forEach(d => dot(...d));
+  // graduate in cap and gown, holding a diploma
+  shape(NAVY, [[275, 1110], [365, 1110], [455, 1300], [185, 1300]]);
+  shape(NAVY, [[285, 1120], [175, 1215], [205, 1245], [305, 1175]]);
+  shape(NAVY, [[355, 1120], [450, 1040], [478, 1068], [370, 1185]]);
+  shape(color, [[282, 1110], [305, 1110], [320, 1170], [335, 1110], [358, 1110], [320, 1225]]);
+  dot("#a9714b", 190, 1232, 20); dot("#a9714b", 466, 1052, 20);
+  x.save(); x.translate(470, 1045); x.rotate(-.7);
+  x.fillStyle = "#fff8e6"; x.fillRect(-60, -17, 120, 34);
+  x.fillStyle = color; x.fillRect(-9, -20, 18, 40); x.restore();
+  dot("#a9714b", 320, 1058, 55);
+  dot("#14213d", 300, 1052, 6); dot("#14213d", 340, 1052, 6);
+  x.strokeStyle = "#14213d"; x.lineWidth = 5; x.beginPath(); x.arc(320, 1068, 24, .3, 2.84); x.stroke();
+  // mortarboard and tassel
+  shape(NAVY, [[272, 1000], [368, 1000], [368, 1028], [320, 1042], [272, 1028]]);
+  shape("#1c3566", [[195, 985], [320, 935], [445, 985], [320, 1032]]);
+  x.strokeStyle = gold; x.lineWidth = 7; x.beginPath(); x.moveTo(320, 983); x.lineTo(415, 996); x.lineTo(418, 1060); x.stroke();
+  dot(gold, 320, 983, 11); shape(gold, [[408, 1055], [428, 1055], [438, 1095], [398, 1095]]);
   // stacked books
   [[1840, 1200, 350, NAVY], [1865, 1135, 310, "#b8862b"], [1850, 1070, 300, "#1f4f8f"]].forEach(([a, b, w, cover]) => {
     x.fillStyle = cover; x.fillRect(a, b, w, 62);
@@ -1050,7 +1058,13 @@ async function drawCert(s, level, year) {
   shape(color, [[-10, 20], [-55, 70], [-22, 66], [-12, 88], [6, 22]]);
   shape(color, [[10, 20], [55, 70], [22, 66], [12, 88], [-6, 22]]);
   x.restore();
-  [[200, 960, 26], [440, 940, 18], [480, 1010, 12], [2140, 1030, 26], [2095, 975, 17], [1900, 1015, 13]].forEach(d => star(...d));
+  [[190, 920, 26], [455, 930, 18], [520, 1120, 12], [2140, 1030, 26], [2095, 975, 17], [1900, 1015, 13]].forEach(d => star(...d));
+  // graduation cap and motivational pictures
+  text("🎓", mid, 235, 120);
+  text("🚀", 300, 780, 130);
+  text("Dream big", 300, 845, 38, color, "italic bold", 220);
+  text("🏆", 2038, 780, 130);
+  text("Aim higher", 2038, 845, 38, color, "italic bold", 220);
   line(560, 1400, 520, INK, 3); line(1779, 1400, 620, INK, 3);
   text("Class Teacher", 560, 1450, 36);
   image(head, 1830, 1335, 340, 125); image(stamp, 1580, 1315, 220, 160);
