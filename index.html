@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Great+Vibes&display=swap">
 <title>School Digital ID</title>
 <style>
 :root{--ink:#14284b;--paper:#eef2f8;--card:#fff;--gold:#f2b705;--line:#c9d3e3}
@@ -100,7 +101,7 @@ main.wide{max-width:1040px}
   </details>
   <details>
     <summary>Certificates</summary>
-    <label>Academic year <input id="certYear" type="number"></label>
+    <label>Academic year <input id="certYear" type="text" inputmode="text" maxlength="11" placeholder="2026 or 2026-2027"></label>
     <button id="certAllBtn">View certificates for all students shown</button>
   </details>
   <details open>
@@ -971,58 +972,50 @@ async function drawCert(s, level, year) {
   };
   const NAVY = "#0f2042";
   const gold = x.createLinearGradient(0, 0, 2339, 1654);
-  [[0, "#8a6a1f"], [.3, "#e9cf7a"], [.5, "#a8842c"], [.75, "#f3dc8e"], [1, "#8a6a1f"]].forEach(([at, tone]) => gold.addColorStop(at, tone));
-  const paper = x.createRadialGradient(mid, 827, 200, mid, 827, 1500);
-  paper.addColorStop(0, "#ffffff"); paper.addColorStop(1, "#f7efd9");
-  x.fillStyle = paper; x.fillRect(0, 0, 2339, 1654);
-  // fine sunburst behind the wording
-  x.save(); x.translate(mid, 827); x.globalAlpha = .07; x.strokeStyle = GOLD2; x.lineWidth = 3;
-  for (let i = 0; i < 90; i++) { x.rotate(Math.PI / 45); x.beginPath(); x.moveTo(260, 0); x.lineTo(720, 0); x.stroke(); }
-  x.restore();
-  x.save(); x.globalAlpha = .06; image(logo, mid, 850, 800, 800); x.restore();
-  frame(45, 40, NAVY); frame(82, 14, gold); frame(106, 3, color); frame(120, 3, GOLD2);
-  // layered corner ribbons
-  [[45, 45, 1, 1], [2294, 45, -1, 1], [45, 1609, 1, -1], [2294, 1609, -1, -1]].forEach(([a, b, dx, dy]) => {
-    x.save(); x.translate(a, b); x.scale(dx, dy);
-    [[290, NAVY], [230, gold], [200, color], [140, NAVY]].forEach(([size, fill]) => {
-      x.fillStyle = fill; x.beginPath(); x.moveTo(0, 0); x.lineTo(size, 0); x.lineTo(0, size); x.fill();
-    });
+  [[0, "#9b7620"], [.3, "#f3dc8e"], [.5, "#b8902e"], [.75, "#f7e6a4"], [1, "#9b7620"]].forEach(([at, tone]) => gold.addColorStop(at, tone));
+  const TITLE = "Cinzel, Georgia, serif", BODY = "'Cormorant Garamond', Georgia, serif", SCRIPT = "'Great Vibes', Georgia, cursive";
+  const name = partsOf(s).filter(Boolean).join(" ");
+  if (document.fonts) await Promise.all(["700 40px Cinzel", "900 40px Cinzel", "600 40px 'Cormorant Garamond'", "italic 600 40px 'Cormorant Garamond'", "40px 'Great Vibes'"].map(f => document.fonts.load(f, name + " Aa0"))).catch(() => {});
+  const put = (t, left, top, size, fill, font, style = "", max = 1450) => {
+    x.fillStyle = fill; x.textAlign = "center";
+    do { x.font = style + " " + size + "px " + font; } while (x.measureText(t).width > max && --size > 20);
+    x.fillText(t, left, top);
+  };
+  x.fillStyle = NAVY; x.fillRect(0, 0, 2339, 1654);
+  const paper = x.createRadialGradient(mid, 900, 150, mid, 900, 1300);
+  paper.addColorStop(0, "#ffffff"); paper.addColorStop(1, "#f6ecd2");
+  x.fillStyle = paper; x.fillRect(70, 70, 2199, 1514);
+  x.save(); x.globalAlpha = .06; image(logo, mid, 1000, 720, 720); x.restore();
+  // curved navy header
+  x.fillStyle = NAVY; x.beginPath(); x.moveTo(70, 70); x.lineTo(2269, 70); x.lineTo(2269, 390); x.quadraticCurveTo(mid, 510, 70, 390); x.fill();
+  x.strokeStyle = gold; x.lineWidth = 16; x.beginPath(); x.moveTo(70, 390); x.quadraticCurveTo(mid, 510, 2269, 390); x.stroke();
+  x.strokeStyle = color; x.lineWidth = 10; x.beginPath(); x.moveTo(70, 414); x.quadraticCurveTo(mid, 534, 2269, 414); x.stroke();
+  frame(34, 6, gold); frame(70, 10, gold); frame(96, 3, GOLD2);
+  // logo and photo medallions
+  [[340, logo, "LOGO"], [1999, photo, "PHOTO"]].forEach(([a, img, missing]) => {
+    x.fillStyle = gold; x.beginPath(); x.arc(a, 260, 155, 0, 7); x.fill();
+    x.save(); x.beginPath(); x.arc(a, 260, 138, 0, 7); x.fillStyle = "#fff"; x.fill(); x.clip();
+    if (img) {
+      const r = (missing === "PHOTO" ? Math.max : Math.min)(270 / img.width, 270 / img.height);
+      x.drawImage(img, a - img.width * r / 2, 260 - img.height * r / 2, img.width * r, img.height * r);
+    } else put(missing, a, 275, 40, "#888", BODY);
     x.restore();
   });
-  // Certificate logo inside a matching circular gold-and-white frame.
-  x.save();
-  x.beginPath(); x.arc(350, 360, 145, 0, Math.PI * 2); x.fillStyle = GOLD2; x.fill();
-  x.beginPath(); x.arc(350, 360, 132, 0, Math.PI * 2); x.fillStyle = "#ffffff"; x.fill();
-  if (logo) {
-    x.save(); x.beginPath(); x.arc(350, 360, 126, 0, Math.PI * 2); x.clip();
-    const certLogoScale = Math.min(252 / logo.width, 252 / logo.height);
-    const certLogoW = logo.width * certLogoScale;
-    const certLogoH = logo.height * certLogoScale;
-    x.drawImage(logo, 350 - certLogoW / 2, 360 - certLogoH / 2, certLogoW, certLogoH);
-    x.restore();
-  }
-  x.restore();
-  text(schoolName(s.school).toUpperCase(), mid, 330, 86, INK, "bold", 1300);
-  text(school.name ? school.motto || "" : MOTTO, mid, 395, 40, GOLD2, "italic");
-  text("Certificate of Completion", mid, 560, 112, color, "italic bold");
-  line(mid, 595, 800, gold, 8);
-  x.fillStyle = color; x.save(); x.translate(mid, 599); x.rotate(Math.PI / 4); x.fillRect(-14, -14, 28, 28); x.restore();
-  text("This is to certify that", mid, 710, 44, INK, "italic");
-  text(partsOf(s).filter(Boolean).join(" "), mid, 870, 100, INK, "bold", 1450);
-  line(mid, 900, 1300);
-  text("Registration No: " + s.admissionnumber, mid, 960, 40);
-  text("has successfully completed", mid, 1045, 44, INK, "italic");
-  text(label.toUpperCase(), mid, 1135, 78, color, "bold");
-  text("in the Academic Year " + year, mid, 1205, 42);
-  // photo (right) with QR code below it
-  x.fillStyle = "#fff"; x.fillRect(1839, 205, 300, 355);
-  if (photo) x.drawImage(photo, 1839, 205, 300, 355); else text("PHOTO", 1989, 395, 40, "#888");
-  x.lineWidth = 10; x.strokeStyle = gold; x.strokeRect(1839, 205, 300, 355);
-  // QR code, bottom centre
-  x.fillStyle = "#fff"; x.fillRect(mid - 115, 1250, 230, 230);
-  x.lineWidth = 10; x.strokeStyle = gold; x.strokeRect(mid - 115, 1250, 230, 230);
-  x.drawImage(qr, mid - 100, 1265, 200, 200);
-  text("Scan to verify student", mid, 1518, 28, INK, "italic", 360);
+  put(schoolName(s.school).toUpperCase(), mid, 262, 106, gold, TITLE, "900", 1250);
+  put(school.name ? school.motto || "" : MOTTO, mid, 345, 52, "#fff", BODY, "italic 600", 1200);
+  x.fillStyle = gold; x.beginPath(); x.arc(mid, 455, 70, 0, 7); x.fill();
+  put("🎓", mid, 480, 76, NAVY, BODY);
+  put("CERTIFICATE", mid, 620, 126, NAVY, TITLE, "900");
+  x.fillStyle = color; x.beginPath();
+  [[760, 642], [1578, 642], [1540, 679], [1578, 716], [760, 716], [798, 679]].forEach(([a, b]) => x.lineTo(a, b)); x.fill();
+  put("OF COMPLETION", mid, 695, 48, "#fff", TITLE, "700", 700);
+  put("This certificate is proudly presented to", mid, 780, 48, NAVY, BODY, "italic 600");
+  put(name, mid, 912, 150, "#8a6514", SCRIPT);
+  line(mid, 945, 1200, gold, 6);
+  put("Registration No: " + s.admissionnumber, mid, 995, 38, NAVY, BODY, "600");
+  put("for successfully completing", mid, 1060, 46, NAVY, BODY, "italic 600");
+  put(label.toUpperCase(), mid, 1140, 80, color, TITLE, "900", 1100);
+  put("Academic Year " + year, mid, 1205, 48, NAVY, BODY, "600");
   // side pictures: laurel emblem (left), stacked books with a scroll (right)
   const shape = (fill, points) => { x.fillStyle = fill; x.beginPath(); points.forEach(([a, b], n) => n ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); };
   const dot = (fill, a, b, r) => { x.fillStyle = fill; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
@@ -1057,12 +1050,11 @@ async function drawCert(s, level, year) {
   shape(color, [[10, 20], [55, 70], [22, 66], [12, 88], [-6, 22]]);
   x.restore();
   [[190, 920, 26], [455, 930, 18], [520, 1120, 12], [2140, 1030, 26], [2095, 975, 17], [1900, 1015, 13]].forEach(d => star(...d));
-  // graduation cap and motivational pictures
-  text("🎓", mid, 235, 120);
-  text("🚀", 300, 780, 130);
-  text("Dream big", 300, 845, 38, color, "italic bold", 220);
-  text("🏆", 2038, 780, 130);
-  text("Aim higher", 2038, 845, 38, color, "italic bold", 220);
+  // QR code, bottom centre
+  x.fillStyle = "#fff"; x.fillRect(mid - 115, 1250, 230, 230);
+  x.lineWidth = 10; x.strokeStyle = gold; x.strokeRect(mid - 115, 1250, 230, 230);
+  x.drawImage(qr, mid - 100, 1265, 200, 200);
+  text("Scan to verify student", mid, 1518, 28, INK, "italic", 360);
   line(560, 1400, 520, INK, 3); line(1779, 1400, 620, INK, 3);
   text("Class Teacher", 560, 1450, 36);
   image(head, 1830, 1335, 340, 125); image(stamp, 1580, 1315, 220, 160);
@@ -1073,7 +1065,8 @@ async function drawCert(s, level, year) {
 async function saveCerts(list, year, file, preview) {
   const pages = [];
   if (!window.jspdf) return say("Couldn't load the PDF tool. Reload and try again.");
-  if (!year) return say("Enter the academic year.");
+  year = year.replace(/\s+/g, "").replace(/[\u2013\u2014\/]/g, "-");
+  if (!/^\d{4}(-\d{4})?$/.test(year)) return say("Enter the academic year like 2027 or 2026-2027.");
   if (!list.length) return say("No students with a nursery or primary class are shown.");
   const bad = list.find(([s]) => !partsOf(s)[0] || !s.admissionnumber);
   if (bad) return say("Add the name and registration number first: " + (bad[0].studentname || bad[0].admissionnumber || "a record with no name") + ". Open Edit information and save.");
