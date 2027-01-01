@@ -106,6 +106,7 @@ main.wide{max-width:1040px}
   <details>
     <summary>Certificates</summary>
     <label>Academic year <input id="certYear" type="text" inputmode="text" maxlength="11" placeholder="2026 or 2026-2027"></label>
+    <label>Date of issue <input id="certDate" type="date"></label>
     <label>Certificate design <select id="certDesign"></select></label>
     <label>Certificate type <select id="certType"><option>Completion</option><option>Achievement</option><option>Merit</option><option>Participation</option><option>Graduation</option><option>Sports Excellence</option><option>Creative Arts</option><option>Leadership</option><option>Good Conduct</option><option>Perfect Attendance</option><option>Science and Innovation</option><option>Mathematics</option><option>Reading and Writing</option><option>Public Speaking</option><option>Computer Skills</option><option>Community Service</option><option>Environmental Care</option><option>Improvement</option></select></label>
     <label>Name font <select id="certFont"></select></label>
@@ -113,6 +114,8 @@ main.wide{max-width:1040px}
     <label><input id="certItalic" type="checkbox" style="width:auto" checked> Italic name</label>
     <label>Award on certificate <select id="certHonour"><option value="">No award</option><option>With Distinction</option><option>With Merit</option><option>Best Academic Performer</option><option>Excellent Conduct</option><option>Outstanding Leadership</option><option>Talent in Sports and Arts</option></select></label>
     <button id="certAllBtn">View certificates for all students shown</button>
+    <label>Staff award <select id="certStaffAward"></select></label>
+    <button id="certStaffBtn">View certificates for all staff shown</button>
   </details>
   <details open>
     <summary>Records overview and management tools</summary>
@@ -1047,7 +1050,7 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   const staff = s.cardtype === "Staff";
   const found = await schoolDoc(s.school).get(), school = found.exists ? found.data() : {};
   const kind = staff ? award || "Appreciation" : $("certType").value, honour = staff ? "" : $("certHonour").value, serial = cardCode(s.verifytoken, school.name || SCHOOL_NAME) + "-" + (level + 1);
-  const issuedOn = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const issuedOn = ($("certDate").value ? new Date($("certDate").value + "T12:00") : new Date()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const key = kind.replace(/\W+/g, "-"), record = db.collection("verify").doc("cert-" + s.verifytoken + "-" + level + "-" + key);
   let [label, color] = LEVELS[level];
   if (level === OTHER) label = staff ? role || s.position || "Staff Member" : s["class"];
@@ -1249,7 +1252,13 @@ function viewCerts(pages, download) {
     if (!navigator.canShare?.({ files: [file] })) return photoCopy.click();
     navigator.share({ files: [file], title: "Certificate" }).catch(() => {});
   });
-  bar.append(save, photoCopy, send, button("Close", () => view.remove()));
+  const print = button("Print this certificate", () => {
+    const frame = el("iframe"); frame.style.cssText = "position:fixed;width:0;height:0;border:0";
+    frame.onload = () => { frame.contentWindow.focus(); frame.contentWindow.print(); };
+    frame.srcdoc = "<style>@page{size:A4 landscape;margin:0}body{margin:0}img{width:100%}</style><img src='" + pages[n] + "'>";
+    view.append(frame);
+  });
+  bar.append(save, photoCopy, send, print, button("Close", () => view.remove()));
   view.append(count, img, bar);
   document.body.append(view);
   go(0);
@@ -1285,13 +1294,24 @@ function certBox(s) {
   role.setAttribute("list", roles.id); role.placeholder = "Role: choose or type any role"; role.maxLength = 40; role.value = s.position || "";
   Object.keys(STAFF_AWARDS).forEach(n => award.add(new Option(n, n)));
   if (staff) pick.value = OTHER;
-  box.append(head, ...(staff ? [role, roles, award] : [pick, position]), design, font, ...toggles, comment, button("View certificate", () => run(async () => {
+  const date = el("input");
+  date.type = "date"; date.setAttribute("aria-label", "Date of issue"); date.value = $("certDate").value;
+  date.onchange = () => $("certDate").value = date.value;
+  box.addEventListener("toggle", () => date.value = $("certDate").value);
+  box.append(head, ...(staff ? [role, roles, award] : [pick, position]), design, font, ...toggles, el("label", "", "Date of issue"), date, comment, button("View certificate", () => run(async () => {
     if (pick.value < 0) return say("Choose the level completed.");
     await saveCerts([[s, +pick.value, { position: position.value.trim(), comment: comment.value.trim(), role: role.value.trim(), award: award.value }]], $("certYear").value.trim(), (s.admissionnumber || "student").replace(/[^a-z0-9]+/gi, "-") + "-certificate", true);
   })));
   return box;
 }
 $("certYear").value = new Date().getFullYear();
+$("certDate").value = isoDay(new Date());
+Object.keys(STAFF_AWARDS).forEach(n => $("certStaffAward").add(new Option(n, n)));
+$("certStaffBtn").onclick = () => run(() => {
+  const list = displayedRecords().filter(s => s.cardtype === "Staff" && s.active !== "false").map(s => [s, OTHER, { award: $("certStaffAward").value }]);
+  if (!list.length) return say("No active staff are shown.");
+  return saveCerts(list, $("certYear").value.trim(), "staff-certificates-" + $("certYear").value.trim(), true);
+});
 $("certAllBtn").onclick = () => run(() => {
   const q = $("search").value.toLowerCase();
   const list = students.filter(s => s.cardtype !== "Staff" && s.active !== "false" && (s.studentname + " " + s.admissionnumber).toLowerCase().includes(q)
