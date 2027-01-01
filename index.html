@@ -461,7 +461,7 @@ function show() {
     && (!$("typeFilter").value || (s.cardtype || "Student") === $("typeFilter").value)
     && (!$("statusFilter").value || ($("statusFilter").value === "active" ? s.active !== "false" : s.active === "false")));
   shown = found;
-  $("list").replaceChildren(...found.map(s => {
+  const cards = found.map(s => {
     const card = document.createElement("article"); card.className = "id";
     const h = document.createElement("h2"); h.textContent = partsOf(s).filter(Boolean).join(" ") || "No name";
     const dl = document.createElement("dl");
@@ -492,13 +492,67 @@ function show() {
     qr.id = "qr-" + s.ref.id;
     card.append(certBox(s));
     return card;
-  }));
+  });
+  showFolders(found, cards);
   if (!found.length) $("list").textContent = students.length ? "No match found." : "No records yet. Add one above.";
   const active = students.filter(s => s.active !== "false").length;
   const staff = students.filter(s => s.cardtype === "Staff").length;
   const studentCount = students.length - staff;
   $("stats").innerHTML = `<div class="stat"><strong>${students.length}</strong><span>Total records</span></div><div class="stat"><strong>${studentCount}</strong><span>Students</span></div><div class="stat"><strong>${staff}</strong><span>Staff</span></div><div class="stat"><strong>${active}</strong><span>Active IDs</span></div>`;
   drawDashboard();
+}
+
+// Records in folders: school, then students and staff apart
+const openFolders = new Set();
+function showFolders(found, cards) {
+  const groups = new Map();
+  found.map((s, i) => [s, cards[i]])
+    .sort(([a], [b]) => schoolName(a.school).localeCompare(schoolName(b.school)) || String(a["class"] || "").localeCompare(String(b["class"] || "")) || String(a.studentname).localeCompare(String(b.studentname)))
+    .forEach(([s, card]) => {
+      const school = schoolName(s.school), type = s.cardtype === "Staff" ? "Staff" : "Students";
+      if (!groups.has(school)) groups.set(school, { Students: [], Staff: [] });
+      groups.get(school)[type].push([s, card]);
+    });
+  const folder = (key, title, open) => {
+    const box = el("details", "panel-box"), head = el("summary", "", title);
+    box.open = open || openFolders.has(key);
+    head.onclick = () => box.open ? openFolders.delete(key) : openFolders.add(key);
+    box.append(head); return box;
+  };
+  const searching = !!($("search").value || focus);
+  $("list").replaceChildren(...[...groups].map(([school, types]) => {
+    const total = types.Students.length + types.Staff.length;
+    
+    const outer = folder(school, "🏫 " + school + " (" + total + ")", searching || Object.values(types).flat().some(([, c]) => c.querySelector("details[open]")));
+    Object.entries(types).forEach(([type, rows]) => {
+      if (!rows.length) return;
+      const inner = folder(school + "/" + type, (type === "Staff" ? "💼 " : "🎓 ") + type + " (" + rows.length + ")", searching || rows.some(([, c]) => c.querySelector("details[open]")));
+      const actions = (list, file) => [button("Certificates for this folder", () => run(() => {
+        const picked = list.map(([s]) => s).filter(s => s.active !== "false")
+          .map(s => type === "Staff" ? [s, OTHER, { award: $("certStaffAward").value }] : [s, levelOf(s["class"])]).filter(([, level]) => level > -1);
+        return saveCerts(picked, $("certYear").value.trim(), "certificates-" + file, true);
+      })), button("Download this folder (CSV)", () => exportRows(list.map(([s]) => s)))];
+      inner.append(...actions(rows, type.toLowerCase()));
+      if (type === "Staff") inner.append(...rows.map(([, card]) => card));
+      else {
+        const classes = new Map();
+        rows.forEach(row => {
+          const name = String(row[0]["class"] || "").trim() || "No class", key = classKey(name);
+          if (!classes.has(key)) classes.set(key, { name, list: [] });
+          classes.get(key).list.push(row);
+        });
+        const order = ({ list }) => { const n = levelOf(list[0][0]["class"]); return n < 0 ? OTHER + 1 : n; };
+        [...classes.values()].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name)).forEach(({ name, list }) => {
+          const room = folder(school + "/Students/" + classKey(name), "📁 " + name + " (" + list.length + ")", searching || list.some(([, c]) => c.querySelector("details[open]")));
+          room.append(...actions(list, classKey(name)), ...list.map(([, card]) => card));
+          inner.append(room);
+        });
+      }
+      outer.append(inner);
+    });
+    outer.style.gridColumn = "1 / -1";
+    return outer;
+  }));
 }
 
 // Once saved, the logo and stamp are locked so they stay the same on every card
@@ -1331,15 +1385,15 @@ function downloadData(data, filename, mime) {
   const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
-$("exportCsvBtn").onclick = () => {
-  const rows = displayedRecords();
+const exportRows = rows => {
   if (!rows.length) return say("There are no displayed records to export.");
   const cols = ["studentname","admissionnumber","cardtype","class","gender","dateofbirth","studentphone","school","active","position","classled","issued","expiry"];
   const csvCell = v => '"' + String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
   const csv = [cols.join(","), ...rows.map(r => cols.map(k => csvCell(k === "school" ? schoolName(r[k]) : r[k])).join(","))].join("\r\n");
   downloadData("\ufeff" + csv, "school-records-" + new Date().toISOString().slice(0,10) + ".csv", "text/csv;charset=utf-8");
-  say(rows.length + " displayed records exported to CSV.");
+  say(rows.length + " records exported to CSV.");
 };
+$("exportCsvBtn").onclick = () => exportRows(displayedRecords());
 $("backupBtn").onclick = () => {
   if (!students.length) return say("There are no records to back up.");
   const backup = { product:"School Digital ID", exportedAt:new Date().toISOString(), schools, records:students.map(s => ({...s.raw, _documentId:s.ref.id})) };
@@ -1356,7 +1410,7 @@ else auth.onAuthStateChanged(async user => {
     const admin = await db.collection("admins").doc(user.uid).get();
     if (!admin.exists) { await auth.signOut(); return say("This account is not an admin."); }
     await load(); $("dash").hidden = false; say(""); $("dash").parentElement.classList.add("wide"); loadAttendance();
-    document.querySelector("#list details[open]")?.scrollIntoView();
+    document.querySelector("#list article details[open]")?.scrollIntoView();
   } catch (e) { $("login").hidden = false; say("Couldn't load students: " + e.message); }
 });
 
