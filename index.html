@@ -880,6 +880,9 @@ async function verify(token) {
     const d = await db.collection("verify").doc(token).get({ source: "server" });
     if (!d.exists) return say("NOT FOUND: this is not a valid school ID.");
     const p = d.data();
+    const level = new URLSearchParams(location.search).get("cert");
+    const cert = level === null ? null : await db.collection("verify").doc("cert-" + token + "-" + level).get({ source: "server" });
+    if (cert && (!cert.exists || !LEVELS[level])) return say("NOT FOUND: the school has no record of this certificate.");
     const found = await schoolDoc(p.school).get();
     const school = found.exists ? found.data() : {};
     document.title = document.querySelector("header h1").textContent = (school.name || SCHOOL_NAME) + " Digital ID";
@@ -894,12 +897,13 @@ async function verify(token) {
 
     // Prominent authenticity banner shown immediately when the QR code is scanned.
     const genuine = document.createElement("div");
-    genuine.textContent = "✓ GENUINE DIGITAL CARD";
+    genuine.textContent = cert ? "✓ AUTHENTIC CERTIFICATE FROM " + (school.name || SCHOOL_NAME).toUpperCase() : "✓ GENUINE DIGITAL CARD";
     genuine.setAttribute("role", "heading");
     genuine.setAttribute("aria-level", "2");
     genuine.style.cssText = "background:#f2b705;color:#0b1a3a;border:2px solid #d49a00;border-radius:10px;padding:13px 16px;margin:12px 0;text-align:center;font-weight:900;font-size:clamp(18px,4vw,24px);letter-spacing:.4px;box-shadow:0 3px 10px #14284b20";
     const status = document.createElement("p"); status.className = "big";
     status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ AUTHENTIC — VALID ID";
+    if (cert) status.textContent = p.name + " — " + LEVELS[level][0] + ", " + cert.data().year;
     document.querySelector("header").hidden = true;
     const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
     $("verify").replaceChildren(genuine, status, code, front, back); say("");
@@ -949,8 +953,9 @@ function levelOf(group = "") {
 const DIRECTOR = "Dr. Emmanuel BYRINGIRO, PhD";
 async function drawCert(s, level, year) {
   const found = await schoolDoc(s.school).get(), school = found.exists ? found.data() : {};
+  await db.collection("verify").doc("cert-" + s.verifytoken + "-" + level).set({ year });
   const holder = document.createElement("div");
-  new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+  new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken + "&cert=" + level, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
   const qr = holder.querySelector("canvas");
   const [logo, stamp, head, photo] = await Promise.all([school.logo, school.stamp, school.headSign, s.photo].map(loadImg));
   const [label, color, short] = LEVELS[level];
