@@ -892,12 +892,16 @@ async function verify(token) {
     const front = await drawCard("front", p, school, qr), back = await drawCard("back", p, school, qr);
     front.className = back.className = "side";
 
-    // Scanned view: only the front and back of the card.
-    // A warning still appears if the card is revoked or expired.
-    const warning = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "";
-    const status = document.createElement("p"); status.className = "big"; status.textContent = warning;
+    // Prominent authenticity banner shown immediately when the QR code is scanned.
+    const genuine = document.createElement("div");
+    genuine.textContent = "✓ GENUINE DIGITAL CARD";
+    genuine.setAttribute("role", "heading");
+    genuine.setAttribute("aria-level", "2");
+    genuine.style.cssText = "background:#f2b705;color:#0b1a3a;border:2px solid #d49a00;border-radius:10px;padding:13px 16px;margin:12px 0;text-align:center;font-weight:900;font-size:clamp(18px,4vw,24px);letter-spacing:.4px;box-shadow:0 3px 10px #14284b20";
+    const status = document.createElement("p"); status.className = "big";
+    status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ AUTHENTIC — VALID ID";
     document.querySelector("header").hidden = true;
-    $("verify").replaceChildren(...(warning ? [status] : []), front, back); say("");
+    $("verify").replaceChildren(genuine, status, front, back); say("");
     // Only a logged-in admin gets extra buttons
     const stop = auth.onAuthStateChanged(async user => {
       if (!user) return;
@@ -922,12 +926,12 @@ async function verify(token) {
       doc.save(file + ".pdf");
     });
           $("verify").append(image, pdf, button("✏️ Edit this information", () => location.href = "?edit=" + token));
+          if (p.type === "Staff" && p.active && !(p.expiry && p.expiry < today))
+            ["Sign in", "Sign out"].forEach(action => $("verify").append(button(action, () => run(async () => {
+              await db.collection("attendance").add({ token, number: p.number, name: p.name, action, at: firebase.firestore.FieldValue.serverTimestamp() });
+              say(p.name + ": " + action.toLowerCase() + " recorded at " + new Date().toLocaleTimeString());
+            }))));
         }
-        if (p.type === "Staff" && p.active && !(p.expiry && p.expiry < today))
-          ["Sign in", "Sign out"].forEach(action => $("verify").append(button(action, () => run(async () => {
-            await db.collection("attendance").add({ token, number: p.number, name: p.name, action, at: firebase.firestore.FieldValue.serverTimestamp() });
-            say(p.name + ": " + action.toLowerCase() + " recorded at " + new Date().toLocaleTimeString());
-          }))));
       } catch (e) {}
     });
   } catch (e) { say("Couldn't check this ID. Check your internet and reload."); }
