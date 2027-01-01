@@ -111,11 +111,15 @@ main.wide{max-width:1040px}
     <summary>Certificates</summary>
     <label>Academic year <input id="certYear" type="text" inputmode="text" maxlength="11" placeholder="2026 or 2026-2027"></label>
     <label>Date of issue <input id="certDate" type="date"></label>
+    <p><strong>Certificate style</strong></p>
+    <label>Style for <select id="styleGroup"><option value="students">Students</option><option value="staff">Staff</option></select></label>
     <label>Certificate design <select id="certDesign"></select></label>
     <label>Certificate type <select id="certType"><option>Completion</option><option>Achievement</option><option>Merit</option><option>Participation</option><option>Graduation</option><option>Sports Excellence</option><option>Creative Arts</option><option>Leadership</option><option>Good Conduct</option><option>Perfect Attendance</option><option>Science and Innovation</option><option>Mathematics</option><option>Reading and Writing</option><option>Public Speaking</option><option>Computer Skills</option><option>Community Service</option><option>Environmental Care</option><option>Improvement</option></select></label>
     <label>Name font <select id="certFont"></select></label>
     <label><input id="certBold" type="checkbox" style="width:auto" checked> Bold name</label>
     <label><input id="certItalic" type="checkbox" style="width:auto" checked> Italic name</label>
+    <button type="button" id="stylePreviewBtn">Preview this style</button>
+    <button type="button" id="styleSaveBtn">Save styles</button>
     <label>Award on certificate <select id="certHonour"><option value="">No award</option><option>With Distinction</option><option>With Merit</option><option>Best Academic Performer</option><option>Excellent Conduct</option><option>Outstanding Leadership</option><option>Talent in Sports and Arts</option></select></label>
     <button id="certAllBtn">View certificates one by one (students shown)</button>
     <label>Staff award <select id="certStaffAward"></select></label>
@@ -697,6 +701,8 @@ function showFolders(found, cards) {
 async function lockSchool() {
   const main = await schoolDoc("").get({ source: "server" });
   schools = (main.exists && main.data().schools) || {};
+  Object.assign(styles, (main.exists && main.data().certStyles) || {});
+  syncStyle();
   schoolCodes = (main.exists && main.data().schoolCodes) || {};
   fillSchools($("school")); fillSchools($("schoolPick"));
   const id = $("schoolPick").value;
@@ -1238,7 +1244,16 @@ const DIRECTOR = "Dr. Emmanuel BYRINGIRO, PhD";
 const STAFF_ROLES = ["Administrator", "Headteacher", "Deputy Headteacher", "Director of Studies", "Teaching Staff", "Accountant", "Bursar", "Secretary", "ICT Officer", "Discipline Master", "Patron", "Matron", "Nurse", "Librarian", "Cook", "Cleaner", "Security Guard", "Driver", "Lollipop (Crossing Guard)", "Store Keeper", "Gardener"];
 const STAFF_AWARDS = { Appreciation: ["in appreciation of dedicated service as", "🌟"], "Excellence in Service": ["for excellence in service as", "🏆"], "Long Service": ["in honour of long and loyal service as", "🎖️"],
   "Best Employee": ["for outstanding performance as", "🥇"], Punctuality: ["for punctuality and reliability as", "⏰"], Teamwork: ["for outstanding teamwork as", "🤝"] };
-async function drawCert(s, level, year, { position = "", comment = "", role = "", award = "" } = {}) {
+// saved certificate style for students and for staff
+const defaultStyle = () => ({ design: "Classic Navy", font: "Playfair Classic", bold: true, italic: true });
+const styles = { students: defaultStyle(), staff: defaultStyle() };
+const STYLE_FIELDS = { design: "certDesign", font: "certFont", bold: "certBold", italic: "certItalic" };
+const prop = key => key === "bold" || key === "italic" ? "checked" : "value";
+function syncStyle() {
+  Object.entries(STYLE_FIELDS).forEach(([key, id]) => $(id)[prop(key)] = styles[$("styleGroup").value || "students"][key]);
+}
+async function drawCert(s, level, year, { position = "", comment = "", role = "", award = "", sample = false } = {}) {
+  const style = styles[s.cardtype === "Staff" ? "staff" : "students"];
   const staff = s.cardtype === "Staff";
   const found = await schoolDoc(s.school).get(), school = found.exists ? found.data() : {};
   const kind = staff ? award || "Appreciation" : $("certType").value, honour = staff ? "" : $("certHonour").value, serial = cardCode(s.verifytoken, school.name || SCHOOL_NAME) + "-" + (level + 1);
@@ -1246,13 +1261,13 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   const key = kind.replace(/\W+/g, "-"), record = db.collection("verify").doc("cert-" + s.verifytoken + "-" + level + "-" + key);
   let [label, color] = LEVELS[level];
   if (level === OTHER) label = staff ? role || s.position || "Staff Member" : s["class"];
-  await record.set({ year, label, honour, serial, issuedOn, kind, position, comment });
+  if (!sample) await record.set({ year, label, honour, serial, issuedOn, kind, position, comment });
   const holder = document.createElement("div");
   new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken + "&cert=" + level + "&k=" + key, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
   const qr = holder.querySelector("canvas");
   const teacher = staff ? null : teacherOf(s);
   const [logo, stamp, head, photo, sign] = await Promise.all([school.logo, school.stamp, school.headSign, s.photo, staff ? school.adminSign : teacher?.signature].map(loadImg));
-  const [dark, shades, tint, edge, pattern] = DESIGNS[$("certDesign").value] || DESIGNS["Classic Navy"];
+  const [dark, shades, tint, edge, pattern] = DESIGNS[style.design] || DESIGNS["Classic Navy"];
   const c = document.createElement("canvas"); c.width = 2339; c.height = 1654;
   const x = c.getContext("2d"), mid = 1169, SERIF = "Georgia, 'Times New Roman', serif", INK = "#14213d", GOLD2 = "#a8842c";
   const text = (t, left, top, size, fill = INK, style = "", max = 1500) => {
@@ -1271,9 +1286,9 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   const NAVY = dark;
   const gold = x.createLinearGradient(0, 0, 2339, 1654);
   [0, .3, .5, .75, 1].forEach((at, i) => gold.addColorStop(at, shades[i % 2]));
-  const TITLE = "Cinzel, Georgia, serif", BODY = "'Cormorant Garamond', Georgia, serif", [, family, nameSize] = NAME_FONTS[$("certFont").value] || NAME_FONTS["Playfair Classic"],
+  const TITLE = "Cinzel, Georgia, serif", BODY = "'Cormorant Garamond', Georgia, serif", [, family, nameSize] = NAME_FONTS[style.font] || NAME_FONTS["Playfair Classic"],
     NAMEFONT = "'" + family + "', Georgia, serif",
-    nameStyle = ($("certItalic").checked ? "italic " : "") + ($("certBold").checked ? "700" : "400");
+    nameStyle = (style.italic ? "italic " : "") + (style.bold ? "700" : "400");
   const name = partsOf(s).filter(Boolean).join(" ");
   const icon = { Completion: "📜", Achievement: "🏆", Merit: "🏅", Participation: "🤝", Graduation: "🎓", "Sports Excellence": "⚽", "Creative Arts": "🎨", Leadership: "👑", "Good Conduct": "🌟", "Perfect Attendance": "📅", "Science and Innovation": "🔬", "Mathematics": "📐", "Reading and Writing": "📚", "Public Speaking": "🎤", "Computer Skills": "💻", "Community Service": "💚", "Environmental Care": "🌱", "Improvement": "🚀" }[kind] || STAFF_AWARDS[kind]?.[1] || "📜";
   if (document.fonts) await Promise.all(["700 40px Cinzel", "900 40px Cinzel", "600 40px 'Cormorant Garamond'", "italic 600 40px 'Cormorant Garamond'", nameStyle + " 40px '" + family + "'"].map(f => document.fonts.load(f, name + " Aa0"))).catch(() => {});
@@ -1344,7 +1359,7 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   line(mid, 945, 1200, gold, 6);
   put((staff ? "Staff No: " : "Registration No: ") + s.admissionnumber, mid, 995, 38, NAVY, BODY, "600");
   const reason = { Completion: "for successfully completing", Achievement: "for outstanding achievement in", Merit: "in recognition of merit in", Participation: "for active participation in", Graduation: "for successfully graduating from", "Sports Excellence": "for excellence in sports while in", "Creative Arts": "for creativity and talent while in", Leadership: "for inspiring leadership while in", "Good Conduct": "for exemplary conduct while in", "Perfect Attendance": "for perfect attendance while in", "Science and Innovation": "for excellence in science while in", "Mathematics": "for excellence in mathematics while in", "Reading and Writing": "for excellence in reading and writing while in", "Public Speaking": "for confident public speaking while in", "Computer Skills": "for excellent computer skills while in", "Community Service": "for dedicated community service while in", "Environmental Care": "for caring for the environment while in", "Improvement": "for remarkable improvement while in" }[kind] || STAFF_AWARDS[kind]?.[0];
-  await record.set({ reason }, { merge: true });
+  if (!sample) await record.set({ reason }, { merge: true });
   put(reason, mid, 1060, 46, NAVY, BODY, "italic 600");
   put(label.toUpperCase(), mid, 1140, 80, color, TITLE, "900", 1100);
   put((staff ? "Year " : "Academic Year ") + year + (position ? "  •  Class position: " + position : ""), mid, 1205, 48, NAVY, BODY, "600");
@@ -1466,26 +1481,22 @@ function certBox(s) {
   pick.add(new Option("Choose level completed", -1));
   LEVELS.forEach(([name], i) => pick.add(new Option(name, i)));
   pick.value = levelOf(s["class"]);
-  const design = $("certDesign").cloneNode(true);
+  const group = s.cardtype === "Staff" ? "staff" : "students";
+  const design = $("certDesign").cloneNode(true), font = $("certFont").cloneNode(true);
+  const toggles = [["bold", "Bold name"], ["italic", "Italic name"]].map(([key, text]) => {
+    const label = el("label", "", " " + text), tick = el("input");
+    tick.type = "checkbox"; tick.style.width = "auto"; tick.dataset.key = key;
+    label.prepend(tick); return label;
+  });
+  const controls = [[design, "design"], [font, "font"], ...toggles.map(l => [l.querySelector("input"), l.querySelector("input").dataset.key])];
   design.removeAttribute("id"); design.setAttribute("aria-label", "Certificate design");
-  design.value = $("certDesign").value;
-  design.onchange = () => $("certDesign").value = design.value;
-  box.ontoggle = () => design.value = $("certDesign").value;
+  font.removeAttribute("id"); font.setAttribute("aria-label", "Name font");
+  const refresh = () => controls.forEach(([node, key]) => node[prop(key)] = styles[group][key]);
+  controls.forEach(([node, key]) => node.onchange = () => { styles[group][key] = node[prop(key)]; syncStyle(); });
+  box.addEventListener("toggle", refresh); refresh();
   const position = el("input"), comment = el("input");
   position.placeholder = "Class position, e.g. 1st (optional)"; position.maxLength = 12;
   comment.placeholder = "Teacher's comment (optional)"; comment.maxLength = 60;
-  const font = $("certFont").cloneNode(true);
-  font.removeAttribute("id"); font.setAttribute("aria-label", "Name font");
-  font.value = $("certFont").value;
-  font.onchange = () => $("certFont").value = font.value;
-  box.addEventListener("toggle", () => font.value = $("certFont").value);
-  const toggles = [["certBold", "Bold name"], ["certItalic", "Italic name"]].map(([id, text]) => {
-    const label = el("label", "", " " + text), tick = el("input");
-    tick.type = "checkbox"; tick.style.width = "auto"; tick.checked = $(id).checked;
-    tick.onchange = () => $(id).checked = tick.checked;
-    box.addEventListener("toggle", () => tick.checked = $(id).checked);
-    label.prepend(tick); return label;
-  });
   const staff = s.cardtype === "Staff", role = el("input"), roles = el("datalist"), award = el("select");
   roles.id = "roles-" + s.ref.id; STAFF_ROLES.forEach(n => roles.append(new Option(n)));
   role.setAttribute("list", roles.id); role.placeholder = "Role: choose or type any role"; role.maxLength = 40; role.value = s.position || "";
@@ -1502,6 +1513,20 @@ function certBox(s) {
   return box;
 }
 $("certYear").value = new Date().getFullYear();
+$("styleGroup").onchange = syncStyle;
+Object.entries(STYLE_FIELDS).forEach(([key, id]) => $(id).onchange = () => styles[$("styleGroup").value][key] = $(id)[prop(key)]);
+syncStyle();
+$("styleSaveBtn").onclick = () => run(async () => {
+  await schoolDoc("").set({ certStyles: styles }, { merge: true });
+  say("Certificate styles saved for students and staff.");
+});
+$("stylePreviewBtn").onclick = () => run(async () => {
+  const staff = $("styleGroup").value === "staff";
+  const person = { studentname: "Sample Name", surname: "SAMPLE", givenname: "Long Example", othername: "Name", admissionnumber: "SAMPLE-001", cardtype: staff ? "Staff" : "Student",
+    class: "P4", school: $("schoolPick").value, verifytoken: "sample000000", position: "Teaching Staff" };
+  const picture = (await drawCert(person, staff ? OTHER : 6, $("certYear").value.trim(), { sample: true })).toDataURL("image/jpeg", 0.9);
+  viewCerts([picture], () => say("This is only a sample. Make a real certificate from a record."), "Sample");
+});
 $("certDate").value = isoDay(new Date());
 Object.keys(STAFF_AWARDS).forEach(n => $("certStaffAward").add(new Option(n, n)));
 $("certStaffBtn").onclick = () => run(() => {
