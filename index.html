@@ -72,7 +72,7 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
 <section id="dash" hidden>
   <div id="home" class="panel-box">
     <h2 id="hello"></h2>
-    <p id="today" class="muted"></p>
+    <p id="homeDate" class="muted"></p>
     <div id="homeStats" class="stats"></div>
     <label>Active records with a photo: <strong id="readyText"></strong><progress id="readyBar" max="100" value="0"></progress></label>
     <div class="tools">
@@ -87,10 +87,10 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
   <details id="styleBox">
     <summary>Choose ID card design</summary>
     <label>School <select id="styleSchool"></select></label>
-    <div id="styleButtons" class="tools"></div>
     <div id="stylePreview"></div>
     <p id="styleState" role="status"></p>
     <button type="button" id="styleSave">Save this design</button>
+    <div id="styleButtons" class="tools"></div>
   </details>
   <details>
     <summary>Add a student or staff</summary>
@@ -381,7 +381,7 @@ function drawExtras() {
 function drawHome() {
   const now = new Date(), h = now.getHours();
   $("hello").textContent = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-  $("today").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  $("homeDate").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const active = students.filter(s => s.active !== "false"), withPhoto = active.filter(s => s.photo).length;
   const pct = active.length ? Math.round(withPhoto / active.length * 100) : 0;
   $("readyText").textContent = pct + "%"; $("readyBar").value = pct;
@@ -394,10 +394,10 @@ $("home").addEventListener("click", e => {
   const go = e.target.dataset.go;
   if (!go) return;
   const show = node => { node.open = true; node.scrollIntoView({ behavior: "smooth" }); };
-  if (go === "add") show([...$("dash").querySelectorAll("details")].find(d => d.querySelector("summary").textContent === "Add a student or staff"));
-  if (go === "design") show($("styleBox"));
+  if (go === "add") openTab("Add"), show([...$("dash").querySelectorAll("details")].find(d => d.querySelector("summary").textContent === "Add a student or staff"));
+  if (go === "design") openTab("Add"), show($("styleBox"));
   if (go === "print") $("allCardsBtn").click();
-  if (go === "find") { $("search").scrollIntoView({ behavior: "smooth" }); $("search").focus(); }
+  if (go === "find") { openTab("Records"); $("search").scrollIntoView({ behavior: "smooth" }); $("search").focus(); }
   if (go === "photos") {
     const names = students.filter(s => s.active !== "false" && !s.photo).map(s => el("p", "", (s.studentname || s.admissionnumber) + (s["class"] ? ", " + s["class"] : "")));
     $("homeList").replaceChildren(...(names.length ? names : [el("p", "", "Every active record has a photo.")]));
@@ -438,7 +438,7 @@ async function loadAttendance() {
   }
 }
 function buildDashboard() {
-  const dash = $("dash"), [add, settings, certs, tools] = dash.querySelectorAll(":scope > details");
+  const dash = $("dash"), [add, settings, certs, tools] = dash.querySelectorAll(":scope > details:not(#styleBox)");
   const nav = el("nav", "tabs");
   nav.setAttribute("role", "tablist");
   ["Dashboard", "Records", "Add", "Settings"].forEach(name => {
@@ -470,7 +470,8 @@ function buildDashboard() {
   panels.Records.prepend(note);
   panels.Records.append(certs, tools);
   tools.open = false;
-  panels.Add.append(add); panels.Settings.append(settings);
+  panels.Add.append(add, $("styleBox")); panels.Settings.append(settings);
+  panels.Dashboard.prepend($("home"));
   add.open = settings.open = true;
   dash.prepend(nav, ...Object.values(panels));
   $("attDate").parentElement.append($("attendanceBtn"));
@@ -756,7 +757,8 @@ async function lockSchool() {
   Object.assign(styles, (main.exists && main.data().certStyles) || {});
   syncStyle();
   schoolCodes = (main.exists && main.data().schoolCodes) || {};
-  fillSchools($("school")); fillSchools($("schoolPick"));
+  fillSchools($("school")); fillSchools($("schoolPick")); fillSchools($("styleSchool"));
+  if ($("styleBox").open) openStyles();
   const id = $("schoolPick").value;
   const d = id ? await schoolDoc(id).get({ source: "server" }) : main;
   const settings = d.exists ? d.data() : {};
@@ -1130,11 +1132,12 @@ async function previewStyle(n) {
 $("styleButtons").append(...STYLES.map(([name, dark, , ], i) => {
   const b = document.createElement("button"); b.type = "button"; b.textContent = name;
   b.style.background = dark || NAVY; b.style.borderBottom = "6px solid " + (STYLES[i][2] || GOLD);
-  b.onclick = () => previewStyle(i);
+  b.onclick = async () => { await previewStyle(i); $("stylePreview").scrollIntoView({ behavior: "smooth" }); };
   return b;
 }));
 async function openStyles() {
-  $("styleSchool").innerHTML = $("schoolPick").innerHTML;
+  fillSchools($("styleSchool"));
+  if ($("styleSchool").selectedIndex < 0) $("styleSchool").selectedIndex = 0;
   previewStyle(savedStyle(await styleSchoolData()));
 }
 $("styleBox").ontoggle = () => { if ($("styleBox").open) openStyles(); };
