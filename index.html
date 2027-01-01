@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Crimson+Text:ital,wght@1,700&family=Libre+Baskerville:ital@1&family=EB+Garamond:ital,wght@1,700&family=Parisienne&family=Pinyon+Script&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=EB+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Merriweather:ital,wght@0,400;0,700;1,400;1,700&family=Philosopher:ital,wght@0,400;0,700;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Courgette&family=Marcellus&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Great+Vibes&family=Playfair+Display:ital,wght@1,700&display=swap">
 <title>School Digital ID</title>
 <style>
@@ -106,6 +107,8 @@ main.wide{max-width:1040px}
     <label>Certificate design <select id="certDesign"></select></label>
     <label>Certificate type <select id="certType"><option>Completion</option><option>Achievement</option><option>Merit</option><option>Participation</option><option>Graduation</option><option>Sports Excellence</option><option>Creative Arts</option><option>Leadership</option><option>Good Conduct</option><option>Perfect Attendance</option><option>Science and Innovation</option><option>Mathematics</option><option>Reading and Writing</option><option>Public Speaking</option><option>Computer Skills</option><option>Community Service</option><option>Environmental Care</option><option>Improvement</option></select></label>
     <label>Name font <select id="certFont"></select></label>
+    <label><input id="certBold" type="checkbox" style="width:auto" checked> Bold name</label>
+    <label><input id="certItalic" type="checkbox" style="width:auto" checked> Italic name</label>
     <label>Award on certificate <select id="certHonour"><option value="">No award</option><option>With Distinction</option><option>With Merit</option><option>Best Academic Performer</option><option>Excellent Conduct</option><option>Outstanding Leadership</option><option>Talent in Sports and Arts</option></select></label>
     <button id="certAllBtn">View certificates for all students shown</button>
   </details>
@@ -1024,11 +1027,11 @@ const DESIGNS = {
 };
 // name on the certificate: style, family, size
 const NAME_FONTS = {
-  "Playfair Classic": ["italic 700", "Playfair Display", 120], "Great Vibes": ["400", "Great Vibes", 140],
+  "Playfair Classic": ["italic 700", "Playfair Display", 120], "Marcellus": ["700", "Marcellus", 120],
   "Cormorant Garamond": ["italic 600", "Cormorant Garamond", 130], "Pinyon Script": ["400", "Pinyon Script", 135],
-  "Alex Brush": ["400", "Alex Brush", 140], "Allura": ["400", "Allura", 140],
-  "Parisienne": ["400", "Parisienne", 125], "Libre Baskerville": ["italic 400", "Libre Baskerville", 105],
-  "Crimson Text": ["italic 700", "Crimson Text", 125], "EB Garamond": ["italic 700", "EB Garamond", 125]
+  "Courgette": ["700", "Courgette", 115], "Philosopher": ["700", "Philosopher", 125],
+  "Parisienne": ["400", "Parisienne", 125], "Merriweather": ["700", "Merriweather", 105],
+  "Lora": ["700", "Lora", 115], "EB Garamond": ["italic 700", "EB Garamond", 125]
 };
 Object.keys(NAME_FONTS).forEach(n => $("certFont").add(new Option(n, n)));
 Object.keys(DESIGNS).forEach(n => $("certDesign").add(new Option(n, n)));
@@ -1064,8 +1067,9 @@ async function drawCert(s, level, year, { position = "", comment = "" } = {}) {
   const NAVY = dark;
   const gold = x.createLinearGradient(0, 0, 2339, 1654);
   [0, .3, .5, .75, 1].forEach((at, i) => gold.addColorStop(at, shades[i % 2]));
-  const TITLE = "Cinzel, Georgia, serif", BODY = "'Cormorant Garamond', Georgia, serif", [nameStyle, family, nameSize] = NAME_FONTS[$("certFont").value] || NAME_FONTS["Playfair Classic"],
-    NAMEFONT = "'" + family + "', Georgia, serif";
+  const TITLE = "Cinzel, Georgia, serif", BODY = "'Cormorant Garamond', Georgia, serif", [, family, nameSize] = NAME_FONTS[$("certFont").value] || NAME_FONTS["Playfair Classic"],
+    NAMEFONT = "'" + family + "', Georgia, serif",
+    nameStyle = ($("certItalic").checked ? "italic " : "") + ($("certBold").checked ? "700" : "400");
   const name = partsOf(s).filter(Boolean).join(" ");
   const icon = { Completion: "📜", Achievement: "🏆", Merit: "🏅", Participation: "🤝", Graduation: "🎓", "Sports Excellence": "⚽", "Creative Arts": "🎨", Leadership: "👑", "Good Conduct": "🌟", "Perfect Attendance": "📅", "Science and Innovation": "🔬", "Mathematics": "📐", "Reading and Writing": "📚", "Public Speaking": "🎤", "Computer Skills": "💻", "Community Service": "💚", "Environmental Care": "🌱", "Improvement": "🚀" }[kind] || "📜";
   if (document.fonts) await Promise.all(["700 40px Cinzel", "900 40px Cinzel", "600 40px 'Cormorant Garamond'", "italic 600 40px 'Cormorant Garamond'", nameStyle + " 40px '" + family + "'"].map(f => document.fonts.load(f, name + " Aa0"))).catch(() => {});
@@ -1258,7 +1262,14 @@ function certBox(s) {
   font.value = $("certFont").value;
   font.onchange = () => $("certFont").value = font.value;
   box.addEventListener("toggle", () => font.value = $("certFont").value);
-  box.append(head, pick, design, font, position, comment, button("View certificate", () => run(async () => {
+  const toggles = [["certBold", "Bold name"], ["certItalic", "Italic name"]].map(([id, text]) => {
+    const label = el("label", "", " " + text), tick = el("input");
+    tick.type = "checkbox"; tick.style.width = "auto"; tick.checked = $(id).checked;
+    tick.onchange = () => $(id).checked = tick.checked;
+    box.addEventListener("toggle", () => tick.checked = $(id).checked);
+    label.prepend(tick); return label;
+  });
+  box.append(head, pick, design, font, ...toggles, position, comment, button("View certificate", () => run(async () => {
     if (pick.value < 0) return say("Choose the level completed.");
     await saveCerts([[s, +pick.value, { position: position.value.trim(), comment: comment.value.trim() }]], $("certYear").value.trim(), (s.admissionnumber || "student").replace(/[^a-z0-9]+/gi, "-") + "-certificate", true);
   })));
