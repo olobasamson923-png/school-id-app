@@ -117,7 +117,7 @@ main.wide{max-width:1040px}
     <label><input id="certBold" type="checkbox" style="width:auto" checked> Bold name</label>
     <label><input id="certItalic" type="checkbox" style="width:auto" checked> Italic name</label>
     <label>Award on certificate <select id="certHonour"><option value="">No award</option><option>With Distinction</option><option>With Merit</option><option>Best Academic Performer</option><option>Excellent Conduct</option><option>Outstanding Leadership</option><option>Talent in Sports and Arts</option></select></label>
-    <button id="certAllBtn">View certificates for all students shown</button>
+    <button id="certAllBtn">View certificates one by one (students shown)</button>
     <label>Staff award <select id="certStaffAward"></select></label>
     <button id="certStaffBtn">View certificates for all staff shown</button>
   </details>
@@ -424,7 +424,7 @@ function buildDashboard() {
 }
 
 // One PDF with the front and back of every active card currently shown in Records
-async function downloadAllCards(records) {
+async function downloadAllCards(records, preview) {
   if (!window.jspdf) return say("Couldn't load the PDF tool. Reload and try again.");
   // sorted like the folders: school, students or staff, class, name
   const rank = s => [schoolName(s.school), s.cardtype === "Staff" ? 1 : 0, s.cardtype === "Staff" ? 0 : levelOf(s["class"] || ""), classKey(s["class"]), s.studentname || ""];
@@ -433,7 +433,7 @@ async function downloadAllCards(records) {
   if (!list.length) return say("No active ID cards to download.");
   if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
   const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: [85.6, 54] });
-  const found = {}, failed = [];
+  const found = {}, failed = [], views = [];
   let done = 0;
   for (const [i, s] of list.entries()) {
     busy(`Making card ${i + 1} of ${list.length}...`);
@@ -446,7 +446,14 @@ async function downloadAllCards(records) {
       const temp = document.createElement("div");
       new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
       const qr = temp.querySelector("canvas");
-      const sides = [await drawCard("front", card, school, qr), await drawCard("back", card, school, qr)].map(c => c.toDataURL("image/jpeg", 0.92));
+      const drawn = [await drawCard("front", card, school, qr), await drawCard("back", card, school, qr)];
+      const sides = drawn.map(c => c.toDataURL("image/jpeg", 0.92));
+      if (preview) { // front above back, one picture per person
+        const both = document.createElement("canvas"); both.width = 1011; both.height = 1306;
+        const x = both.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 1011, 1306);
+        x.drawImage(drawn[0], 0, 0); x.drawImage(drawn[1], 0, 668);
+        views.push(both.toDataURL("image/jpeg", 0.92));
+      }
       sides.forEach((image, n) => {
         if (done || n) doc.addPage([85.6, 54], "landscape");
         doc.addImage(image, "JPEG", 0, 0, 85.6, 54);
@@ -455,6 +462,10 @@ async function downloadAllCards(records) {
     } catch (e) { failed.push(s.studentname || s.admissionnumber); }
   }
   await load();
+  if (preview && done) {
+    viewCerts(views, () => doc.save("id-cards.pdf"), "ID card");
+    return say(`Showing ${done} ID card(s).` + (failed.length ? " Could not make: " + failed.join(", ") : ""));
+  }
   if (done) doc.save("all-id-cards.pdf");
   say(`Downloaded ${done} ID card(s).` + (failed.length ? " Could not make: " + failed.join(", ") : ""));
 }
@@ -644,11 +655,11 @@ function showFolders(found, cards) {
     Object.entries(types).forEach(([type, rows]) => {
       if (!rows.length) return;
       const inner = folder(school + "/" + type, (type === "Staff" ? "💼 " : "🎓 ") + type + " (" + rows.length + ")", searching || rows.some(([, c]) => c.querySelector("details[open]")));
-      const actions = (list, file) => [button("Certificates for this folder", () => run(() => {
+      const actions = (list, file) => [button("View certificates one by one", () => run(() => {
         const picked = list.map(([s]) => s).filter(s => s.active !== "false")
           .map(s => type === "Staff" ? [s, OTHER, { award: $("certStaffAward").value }] : [s, levelOf(s["class"])]).filter(([, level]) => level > -1);
         return saveCerts(picked, $("certYear").value.trim(), "certificates-" + file, true);
-      })), button("ID cards for this folder (PDF)", () => run(() => downloadAllCards(list.map(([s]) => s)))), button("Download this folder (CSV)", () => exportRows(list.map(([s]) => s)))];
+      })), button("View ID cards one by one", () => run(() => downloadAllCards(list.map(([s]) => s), true))), button("ID cards for this folder (PDF)", () => run(() => downloadAllCards(list.map(([s]) => s)))), button("Download this folder (CSV)", () => exportRows(list.map(([s]) => s)))];
       inner.append(...actions(rows, type.toLowerCase()));
       if (type === "Staff") inner.append(...rows.map(([, card]) => card));
       else {
@@ -1408,29 +1419,29 @@ async function saveCerts(list, year, file, preview) {
   if (preview) return viewCerts(pages, () => doc.save(file + ".pdf"));
   doc.save(file + ".pdf");
 }
-function viewCerts(pages, download) {
+function viewCerts(pages, download, noun = "Certificate") {
   const view = el("div"), img = el("img"), count = el("strong"), bar = el("div");
   let n = 0;
-  view.setAttribute("role", "dialog"); view.setAttribute("aria-label", "Certificate preview");
+  view.setAttribute("role", "dialog"); view.setAttribute("aria-label", noun + " preview");
   view.style.cssText = "position:fixed;inset:0;z-index:8;background:#0a1328f2;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;overflow:auto";
   img.style.cssText = "max-width:100%;max-height:68vh;box-shadow:0 20px 60px #000a";
   bar.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:520px";
   const go = step => {
     n = (n + step + pages.length) % pages.length;
-    img.src = pages[n]; img.alt = "Certificate " + (n + 1);
-    count.textContent = "Certificate " + (n + 1) + " of " + pages.length;
+    img.src = pages[n]; img.alt = noun + " " + (n + 1);
+    count.textContent = noun + " " + (n + 1) + " of " + pages.length;
   };
   if (pages.length > 1) bar.append(button("Previous", () => go(-1)), button("Next", () => go(1)));
-  const save = button("Download PDF", download);
+  const save = button(pages.length > 1 ? "Download all (PDF)" : "Download PDF", download);
   save.style.cssText = "background:#f2b705;color:#14284b";
   const photoCopy = button("Save as picture (to share)", () => {
-    const a = el("a"); a.href = pages[n]; a.download = "certificate-" + (n + 1) + ".jpg";
+    const a = el("a"); a.href = pages[n]; a.download = noun.replace(" ", "-").toLowerCase() + "-" + (n + 1) + ".jpg";
     document.body.append(a); a.click(); a.remove();
   });
-  const send = button("Share certificate", async () => {
+  const send = button("Share this one", async () => {
     const blob = await (await fetch(pages[n])).blob(), file = new File([blob], "certificate.jpg", { type: "image/jpeg" });
     if (!navigator.canShare?.({ files: [file] })) return photoCopy.click();
-    navigator.share({ files: [file], title: "Certificate" }).catch(() => {});
+    navigator.share({ files: [file], title: noun }).catch(() => {});
   });
   const print = button("Print this certificate", () => {
     const frame = el("iframe"); frame.style.cssText = "position:fixed;width:0;height:0;border:0";
@@ -1438,7 +1449,7 @@ function viewCerts(pages, download) {
     frame.srcdoc = "<style>@page{size:A4 landscape;margin:0}body{margin:0}img{width:100%}</style><img src='" + pages[n] + "'>";
     view.append(frame);
   });
-  bar.append(save, photoCopy, send, print, button("Close", () => view.remove()));
+  bar.append(save, photoCopy, send, ...(noun === "Certificate" ? [print] : []), button("Close", () => view.remove()));
   view.append(count, img, bar);
   document.body.append(view);
   go(0);
