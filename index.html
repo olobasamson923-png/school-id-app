@@ -1188,5 +1188,81 @@ $("addBtn").onclick = async () => {
   busy("");
 };
 </script>
+<script>
+// ===== EXTRA DASHBOARD FEATURES =====
+(() => {
+  const box = (title, id) => { const d = el("div", "panel-box"), b = el("div", "log"); b.id = id; d.append(el("h2", "", title), b); return d; };
+  const fill = (id, rows, empty) => $(id).replaceChildren(...rows.length ? rows : [el("p", "muted", empty)]);
+  const open = name => { setFocus(""); $("search").value = name; show(); openTab("Records"); };
+  const row = (name, info) => {
+    const b = button("", () => open(name)); b.type = "button"; b.className = "todo";
+    b.append(el("span", "", name), el("strong", "", info)); return b;
+  };
+  const birth = v => {
+    let m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(v || "");
+    if (m) return { d: +m[1], m: +m[2] - 1, y: +m[3] };
+    m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || "");
+    return m ? { d: +m[3], m: +m[2] - 1, y: +m[1] } : null;
+  };
+
+  function setup() {
+    if ($("xFind") || !panels.Dashboard) return;
+    const find = el("div", "panel-box"), input = el("input");
+    input.id = "xFind"; input.placeholder = "Type a name or ID number"; input.setAttribute("aria-label", "Quick find");
+    const results = el("div"); results.id = "xResults";
+    input.oninput = search;
+    find.append(el("h2", "", "Quick find"), input, results);
+    const a = el("div", "cols"), b = el("div", "cols");
+    a.append(box("Birthdays in the next 30 days", "xBirthdays"), box("Staff signed in (selected date)", "xInside"));
+    b.append(box("Classes and departments", "xClasses"), box("Age groups", "xAges"));
+    panels.Dashboard.append(a, b);
+    $("kpis").before(find);
+    new MutationObserver(inside).observe($("attLog"), { childList: true });
+    inside();
+  }
+
+  function search() {
+    const q = $("xFind").value.trim().toLowerCase();
+    const found = q ? students.filter(s => (s.studentname + " " + s.admissionnumber).toLowerCase().includes(q)).slice(0, 5) : [];
+    $("xResults").replaceChildren(...found.map(s => row(s.studentname, s.admissionnumber || "")));
+    if (q && !found.length) $("xResults").append(el("p", "muted", "No match found."));
+  }
+
+  function inside() {
+    const last = new Map(dayRows.map(r => [r.number, r]));
+    fill("xInside", [...last.values()].filter(r => r.action === "Sign in").map(r =>
+      row(r.name, r.at.toDate().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))), "No staff signed in.");
+  }
+
+  function draw() {
+    setup();
+    if (!$("xFind")) return;
+    search();
+    const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const soon = [], ages = { "Under 6": 0, "6 to 12": 0, "13 to 18": 0, "19 and over": 0 };
+    let known = 0;
+    students.forEach(s => {
+      const d = birth(s.dateofbirth); if (!d) return;
+      let next = new Date(today.getFullYear(), d.m, d.d);
+      if (next < today) next = new Date(today.getFullYear() + 1, d.m, d.d);
+      const days = Math.round((next - today) / 864e5);
+      if (days <= 30 && s.active !== "false") soon.push([days, s.studentname]);
+      const age = next.getFullYear() - d.y - (days ? 1 : 0);
+      ages[age < 6 ? "Under 6" : age <= 12 ? "6 to 12" : age <= 18 ? "13 to 18" : "19 and over"]++;
+      known++;
+    });
+    fill("xBirthdays", soon.sort((a, b) => a[0] - b[0]).map(([n, name]) => row(name, n ? "in " + n + (n === 1 ? " day" : " days") : "Today")), "No birthdays coming up.");
+    barChart("xClasses", students.map(s => s["class"] || "Not set"));
+    fill("xAges", known ? Object.entries(ages).map(([label, n]) => {
+      const r = el("div", "bar"), line = el("i");
+      line.style.setProperty("--p", 100 * n / known + "%");
+      r.append(el("span", "", label), el("strong", "", n), line); return r;
+    }) : [], "Add dates of birth to see ages.");
+  }
+
+  const original = drawDashboard;
+  drawDashboard = function () { original(); draw(); };
+})();
+</script>
 </body>
 </html>
