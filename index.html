@@ -1047,14 +1047,14 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   const kind = staff ? award || "Appreciation" : $("certType").value, honour = staff ? "" : $("certHonour").value, serial = cardCode(s.verifytoken, school.name || SCHOOL_NAME) + "-" + (level + 1);
   const issuedOn = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const key = kind.replace(/\W+/g, "-"), record = db.collection("verify").doc("cert-" + s.verifytoken + "-" + level + "-" + key);
+  let [label, color] = LEVELS[level];
+  if (level === OTHER) label = staff ? role || s.position || "Staff Member" : s["class"];
   await record.set({ year, label, honour, serial, issuedOn, kind, position, comment });
   const holder = document.createElement("div");
   new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken + "&cert=" + level + "&k=" + key, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
   const qr = holder.querySelector("canvas");
   const teacher = staff ? null : teacherOf(s);
   const [logo, stamp, head, photo, sign] = await Promise.all([school.logo, school.stamp, school.headSign, s.photo, teacher?.signature].map(loadImg));
-  let [label, color] = LEVELS[level];
-  if (level === OTHER) label = staff ? role || s.position || "Staff Member" : s["class"];
   const [dark, shades, tint, edge, pattern] = DESIGNS[$("certDesign").value] || DESIGNS["Classic Navy"];
   const c = document.createElement("canvas"); c.width = 2339; c.height = 1654;
   const x = c.getContext("2d"), mid = 1169, SERIF = "Georgia, 'Times New Roman', serif", INK = "#14213d", GOLD2 = "#a8842c";
