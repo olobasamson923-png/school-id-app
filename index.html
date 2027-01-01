@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Crimson+Text:ital,wght@1,700&family=Libre+Baskerville:ital@1&family=EB+Garamond:ital,wght@1,700&family=Parisienne&family=Pinyon+Script&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Great+Vibes&family=Playfair+Display:ital,wght@1,700&display=swap">
 <title>School Digital ID</title>
 <style>
@@ -104,6 +105,7 @@ main.wide{max-width:1040px}
     <label>Academic year <input id="certYear" type="text" inputmode="text" maxlength="11" placeholder="2026 or 2026-2027"></label>
     <label>Certificate design <select id="certDesign"></select></label>
     <label>Certificate type <select id="certType"><option>Completion</option><option>Achievement</option><option>Merit</option><option>Participation</option><option>Graduation</option><option>Sports Excellence</option><option>Creative Arts</option><option>Leadership</option><option>Good Conduct</option><option>Perfect Attendance</option><option>Science and Innovation</option><option>Mathematics</option><option>Reading and Writing</option><option>Public Speaking</option><option>Computer Skills</option><option>Community Service</option><option>Environmental Care</option><option>Improvement</option></select></label>
+    <label>Name font <select id="certFont"></select></label>
     <label>Award on certificate <select id="certHonour"><option value="">No award</option><option>With Distinction</option><option>With Merit</option><option>Best Academic Performer</option><option>Excellent Conduct</option><option>Outstanding Leadership</option><option>Talent in Sports and Arts</option></select></label>
     <button id="certAllBtn">View certificates for all students shown</button>
   </details>
@@ -1020,6 +1022,15 @@ const DESIGNS = {
   "Slate Diamond": ["#263645", ["#a67c1e", "#ffe9a0"], "#e9eef2", "steps", "diamonds"],
   "Chocolate Pinstripe": ["#4a2412", ["#9b7620", "#f3dc8e"], "#f6e8da", "flat", "lines"]
 };
+// name on the certificate: style, family, size
+const NAME_FONTS = {
+  "Playfair Classic": ["italic 700", "Playfair Display", 120], "Great Vibes": ["400", "Great Vibes", 140],
+  "Cormorant Garamond": ["italic 600", "Cormorant Garamond", 130], "Pinyon Script": ["400", "Pinyon Script", 135],
+  "Alex Brush": ["400", "Alex Brush", 140], "Allura": ["400", "Allura", 140],
+  "Parisienne": ["400", "Parisienne", 125], "Libre Baskerville": ["italic 400", "Libre Baskerville", 105],
+  "Crimson Text": ["italic 700", "Crimson Text", 125], "EB Garamond": ["italic 700", "EB Garamond", 125]
+};
+Object.keys(NAME_FONTS).forEach(n => $("certFont").add(new Option(n, n)));
 Object.keys(DESIGNS).forEach(n => $("certDesign").add(new Option(n, n)));
 const DIRECTOR = "Dr. Emmanuel BYRINGIRO, PhD";
 async function drawCert(s, level, year, { position = "", comment = "" } = {}) {
@@ -1053,10 +1064,11 @@ async function drawCert(s, level, year, { position = "", comment = "" } = {}) {
   const NAVY = dark;
   const gold = x.createLinearGradient(0, 0, 2339, 1654);
   [0, .3, .5, .75, 1].forEach((at, i) => gold.addColorStop(at, shades[i % 2]));
-  const TITLE = "Cinzel, Georgia, serif", BODY = "'Cormorant Garamond', Georgia, serif", NAMEFONT = "'Playfair Display', Georgia, serif";
+  const TITLE = "Cinzel, Georgia, serif", BODY = "'Cormorant Garamond', Georgia, serif", [nameStyle, family, nameSize] = NAME_FONTS[$("certFont").value] || NAME_FONTS["Playfair Classic"],
+    NAMEFONT = "'" + family + "', Georgia, serif";
   const name = partsOf(s).filter(Boolean).join(" ");
   const icon = { Completion: "📜", Achievement: "🏆", Merit: "🏅", Participation: "🤝", Graduation: "🎓", "Sports Excellence": "⚽", "Creative Arts": "🎨", Leadership: "👑", "Good Conduct": "🌟", "Perfect Attendance": "📅", "Science and Innovation": "🔬", "Mathematics": "📐", "Reading and Writing": "📚", "Public Speaking": "🎤", "Computer Skills": "💻", "Community Service": "💚", "Environmental Care": "🌱", "Improvement": "🚀" }[kind] || "📜";
-  if (document.fonts) await Promise.all(["700 40px Cinzel", "900 40px Cinzel", "600 40px 'Cormorant Garamond'", "italic 600 40px 'Cormorant Garamond'", "italic 700 40px 'Playfair Display'"].map(f => document.fonts.load(f, name + " Aa0"))).catch(() => {});
+  if (document.fonts) await Promise.all(["700 40px Cinzel", "900 40px Cinzel", "600 40px 'Cormorant Garamond'", "italic 600 40px 'Cormorant Garamond'", nameStyle + " 40px '" + family + "'"].map(f => document.fonts.load(f, name + " Aa0"))).catch(() => {});
   const put = (t, left, top, size, fill, font, style = "", max = 1450) => {
     x.fillStyle = fill; x.textAlign = "center";
     do { x.font = style + " " + size + "px " + font; } while (x.measureText(t).width > max && --size > 20);
@@ -1120,7 +1132,7 @@ async function drawCert(s, level, year, { position = "", comment = "" } = {}) {
   [[760, 642], [1578, 642], [1540, 679], [1578, 716], [760, 716], [798, 679]].forEach(([a, b]) => x.lineTo(a, b)); x.fill();
   put("OF " + kind.toUpperCase(), mid, 695, 48, "#fff", TITLE, "700", 700);
   put("This certificate is proudly presented to", mid, 780, 48, NAVY, BODY, "italic 600");
-  put(name, mid, 912, 120, "#8a6514", NAMEFONT, "italic 700");
+  put(name, mid, 912, nameSize, "#8a6514", NAMEFONT, nameStyle);
   line(mid, 945, 1200, gold, 6);
   put("Registration No: " + s.admissionnumber, mid, 995, 38, NAVY, BODY, "600");
   put({ Completion: "for successfully completing", Achievement: "for outstanding achievement in", Merit: "in recognition of merit in", Participation: "for active participation in", Graduation: "for successfully graduating from", "Sports Excellence": "for excellence in sports while in", "Creative Arts": "for creativity and talent while in", Leadership: "for inspiring leadership while in", "Good Conduct": "for exemplary conduct while in", "Perfect Attendance": "for perfect attendance while in", "Science and Innovation": "for excellence in science while in", "Mathematics": "for excellence in mathematics while in", "Reading and Writing": "for excellence in reading and writing while in", "Public Speaking": "for confident public speaking while in", "Computer Skills": "for excellent computer skills while in", "Community Service": "for dedicated community service while in", "Environmental Care": "for caring for the environment while in", "Improvement": "for remarkable improvement while in" }[kind], mid, 1060, 46, NAVY, BODY, "italic 600");
@@ -1241,7 +1253,12 @@ function certBox(s) {
   const position = el("input"), comment = el("input");
   position.placeholder = "Class position, e.g. 1st (optional)"; position.maxLength = 12;
   comment.placeholder = "Teacher's comment (optional)"; comment.maxLength = 60;
-  box.append(head, pick, design, position, comment, button("View certificate", () => run(async () => {
+  const font = $("certFont").cloneNode(true);
+  font.removeAttribute("id"); font.setAttribute("aria-label", "Name font");
+  font.value = $("certFont").value;
+  font.onchange = () => $("certFont").value = font.value;
+  box.addEventListener("toggle", () => font.value = $("certFont").value);
+  box.append(head, pick, design, font, position, comment, button("View certificate", () => run(async () => {
     if (pick.value < 0) return say("Choose the level completed.");
     await saveCerts([[s, +pick.value, { position: position.value.trim(), comment: comment.value.trim() }]], $("certYear").value.trim(), (s.admissionnumber || "student").replace(/[^a-z0-9]+/gi, "-") + "-certificate", true);
   })));
