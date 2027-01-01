@@ -1023,15 +1023,34 @@ async function drawCert(s, level, year) {
   x.lineWidth = 10; x.strokeStyle = gold; x.strokeRect(mid - 115, 1250, 230, 230);
   x.drawImage(qr, mid - 100, 1265, 200, 200);
   text("Scan to verify student", mid, 1518, 28, INK, "italic", 360);
-  // award medal with ribbon tails
-  const mx = 340, my = 1040;
-  x.fillStyle = color;
-  [-1, 1].forEach(d => { x.beginPath(); x.moveTo(mx, my); x.lineTo(mx + d * 110, my + 210); x.lineTo(mx + d * 60, my + 185); x.lineTo(mx + d * 20, my + 225); x.fill(); });
-  x.fillStyle = gold;
-  for (let i = 0; i < 40; i++) { x.beginPath(); x.arc(mx + 108 * Math.cos(i * Math.PI / 20), my + 108 * Math.sin(i * Math.PI / 20), 13, 0, 7); x.fill(); }
-  x.beginPath(); x.arc(mx, my, 110, 0, 7); x.fill();
-  x.fillStyle = NAVY; x.beginPath(); x.arc(mx, my, 90, 0, 7); x.fill();
-  text(short, mx, my + 12, 68, "#fff", "bold", 160); text(String(year), mx, my + 56, 32, "#f3dc8e", "", 150);
+  // side pictures: open book with a tree (left), stacked books with a scroll (right)
+  const shape = (fill, points) => { x.fillStyle = fill; x.beginPath(); points.forEach(([a, b], n) => n ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); };
+  const dot = (fill, a, b, r) => { x.fillStyle = fill; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
+  const star = (a, b, r) => shape(gold, Array.from({ length: 10 }, (_, n) => { const t = n * Math.PI / 5, d = n % 2 ? r * .45 : r; return [a + d * Math.sin(t), b - d * Math.cos(t)]; }));
+  // open book
+  shape("#6b3f1d", [[170, 1135], [360, 1175], [550, 1135], [590, 1235], [360, 1290], [130, 1235]]);
+  shape("#fff8e6", [[180, 1125], [360, 1165], [360, 1265], [145, 1218]]);
+  shape("#f1e6c8", [[540, 1125], [360, 1165], [360, 1265], [575, 1218]]);
+  shape("#6fae3d", [[195, 1128], [360, 1160], [525, 1128], [550, 1200], [360, 1240], [170, 1200]]);
+  shape("#e8d29a", [[345, 1238], [385, 1234], [470, 1150], [450, 1146]]);
+  // tree
+  shape("#7a4a22", [[292, 1180], [304, 1060], [322, 1060], [334, 1180]]);
+  [["#2f7d32", 265, 1035, 55], ["#2f7d32", 365, 1040, 55], ["#3f9b3a", 315, 990, 70], ["#56ad45", 300, 1045, 55], ["#6fc255", 345, 1000, 38]].forEach(d => dot(...d));
+  // stacked books
+  [[1840, 1200, 350, NAVY], [1865, 1135, 310, "#b8862b"], [1850, 1070, 300, "#1f4f8f"]].forEach(([a, b, w, cover]) => {
+    x.fillStyle = cover; x.fillRect(a, b, w, 62);
+    x.fillStyle = "#fff8e6"; x.fillRect(a + w - 45, b + 9, 45, 44);
+    x.fillStyle = gold; x.fillRect(a + 35, b, 14, 62); x.fillRect(a + 65, b, 6, 62);
+  });
+  // rolled diploma with ribbon
+  x.save(); x.translate(1945, 1275); x.rotate(-.08);
+  x.fillStyle = "#f6ead0"; x.fillRect(-150, -24, 300, 48);
+  dot("#e3d2a6", -150, 0, 24); dot("#e3d2a6", 150, 0, 24);
+  x.fillStyle = color; x.fillRect(-18, -27, 36, 54);
+  shape(color, [[-10, 20], [-55, 70], [-22, 66], [-12, 88], [6, 22]]);
+  shape(color, [[10, 20], [55, 70], [22, 66], [12, 88], [-6, 22]]);
+  x.restore();
+  [[200, 960, 26], [440, 940, 18], [480, 1010, 12], [2140, 1030, 26], [2095, 975, 17], [1900, 1015, 13]].forEach(d => star(...d));
   line(560, 1400, 520, INK, 3); line(1779, 1400, 620, INK, 3);
   text("Class Teacher", 560, 1450, 36);
   image(head, 1830, 1335, 340, 125); image(stamp, 1580, 1315, 220, 160);
