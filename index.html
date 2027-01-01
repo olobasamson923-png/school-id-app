@@ -886,6 +886,16 @@ async function verify(token) {
     const found = await schoolDoc(p.school).get();
     const school = found.exists ? found.data() : {};
     document.title = document.querySelector("header h1").textContent = (school.name || SCHOOL_NAME) + " Digital ID";
+    // A certificate scan shows only the certificate confirmation, never the ID card
+    if (cert) {
+      const name = (school.name || SCHOOL_NAME).toUpperCase();
+      document.title = name + " Certificate";
+      document.querySelector("header").hidden = true;
+      const banner = el("h2", "big", "✓ THIS CERTIFICATE IS AUTHENTIC");
+      banner.style.cssText = "background:#f2b705;color:#0b1a3a;border-radius:10px;padding:16px;text-align:center";
+      $("verify").replaceChildren(banner, el("p", "big", name), el("p", "big", p.name), el("p", "big", LEVELS[level][0] + ", " + cert.data().year), el("p", "big", "Registration No: " + p.number));
+      return say("");
+    }
     const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
     p.code = cardCode(token, school.name || SCHOOL_NAME);
@@ -897,13 +907,12 @@ async function verify(token) {
 
     // Prominent authenticity banner shown immediately when the QR code is scanned.
     const genuine = document.createElement("div");
-    genuine.textContent = cert ? "✓ AUTHENTIC CERTIFICATE FROM " + (school.name || SCHOOL_NAME).toUpperCase() : "✓ GENUINE DIGITAL CARD";
+    genuine.textContent = "✓ GENUINE DIGITAL CARD";
     genuine.setAttribute("role", "heading");
     genuine.setAttribute("aria-level", "2");
     genuine.style.cssText = "background:#f2b705;color:#0b1a3a;border:2px solid #d49a00;border-radius:10px;padding:13px 16px;margin:12px 0;text-align:center;font-weight:900;font-size:clamp(18px,4vw,24px);letter-spacing:.4px;box-shadow:0 3px 10px #14284b20";
     const status = document.createElement("p"); status.className = "big";
     status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ AUTHENTIC — VALID ID";
-    if (cert) status.textContent = p.name + " — " + LEVELS[level][0] + ", " + cert.data().year;
     document.querySelector("header").hidden = true;
     const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
     $("verify").replaceChildren(genuine, status, code, front, back); say("");
