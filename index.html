@@ -103,6 +103,8 @@ main.wide{max-width:1040px}
     <summary>Certificates</summary>
     <label>Academic year <input id="certYear" type="text" inputmode="text" maxlength="11" placeholder="2026 or 2026-2027"></label>
     <label>Certificate design <select id="certDesign"></select></label>
+    <label>Certificate type <select id="certType"><option>Completion</option><option>Achievement</option><option>Merit</option><option>Participation</option><option>Graduation</option></select></label>
+    <label>Award on certificate <select id="certHonour"><option value="">No award</option><option>With Distinction</option><option>With Merit</option><option>Best Academic Performer</option><option>Excellent Conduct</option><option>Outstanding Leadership</option><option>Talent in Sports and Arts</option></select></label>
     <button id="certAllBtn">View certificates for all students shown</button>
   </details>
   <details open>
@@ -900,7 +902,7 @@ async function verify(token) {
       if (motto) head.append(el("p", "", motto));
       if (p.photo) body.append(picture(p.photo, "cv-photo", "Photo of " + p.name));
       body.append(el("h2", "", p.name));
-      [["Certificate", "Certificate of Completion"], ["Level completed", cert.data().label || LEVELS[level][0]], ["Academic year", cert.data().year], ["Registration No", p.number], ["Gender", (p.gender || "").toUpperCase()]]
+      [["Certificate", "Certificate of " + (cert.data().kind || "Completion")], ["Level completed", cert.data().label || LEVELS[level][0]], ["Academic year", cert.data().year], ["Registration No", p.number], ["Award", cert.data().honour], ["Certificate No", cert.data().serial], ["Date of issue", cert.data().issuedOn], ["Gender", (p.gender || "").toUpperCase()]]
         .forEach(([label, value]) => { if (value) list.append(el("dt", "", label), el("dd", "", value)); });
       body.append(list);
       const style = el("style", "", `.cv{background:#fff;color:#0f2042;border:3px solid #c9a227;border-radius:16px;overflow:hidden;text-align:center;box-shadow:0 10px 30px #0f204233}
@@ -1006,13 +1008,20 @@ const DESIGNS = {
   "Emerald Crest": ["#0b4d38", ["#9b7620", "#f3dc8e"], "#e6f2e4", "point"],
   "Burgundy Heritage": ["#5c1026", ["#8c6a2f", "#ecd29a"], "#f7e9dc", "flat"],
   "Royal Purple": ["#33195e", ["#7d7f8c", "#eef0f6"], "#eee8f8", "wave"],
-  "Modern Teal": ["#08434f", ["#b4622d", "#f5c39a"], "#e4f3f4", "slant"]
+  "Modern Teal": ["#08434f", ["#b4622d", "#f5c39a"], "#e4f3f4", "slant"],
+  "Sunrise Orange": ["#8a3b08", ["#9b7620", "#f3dc8e"], "#ffeeda", "scallop"],
+  "Black and Gold": ["#151515", ["#a67c1e", "#ffe9a0"], "#f5efdc", "steps"],
+  "Olive Garden": ["#3d4a14", ["#8c6a2f", "#ecd29a"], "#f0f2dc", "dip"],
+  "Scarlet Honour": ["#8f0f14", ["#7d7f8c", "#eef0f6"], "#fdeaea", "zig"],
+  "Sapphire Sky": ["#0b5394", ["#9b7620", "#f3dc8e"], "#e3f0fc", "ripple"]
 };
 Object.keys(DESIGNS).forEach(n => $("certDesign").add(new Option(n, n)));
 const DIRECTOR = "Dr. Emmanuel BYRINGIRO, PhD";
 async function drawCert(s, level, year) {
   const found = await schoolDoc(s.school).get(), school = found.exists ? found.data() : {};
-  await db.collection("verify").doc("cert-" + s.verifytoken + "-" + level).set({ year, label: level === OTHER ? s["class"] : LEVELS[level][0] });
+  const kind = $("certType").value, honour = $("certHonour").value, serial = cardCode(s.verifytoken, school.name || SCHOOL_NAME) + "-" + (level + 1);
+  const issuedOn = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  await db.collection("verify").doc("cert-" + s.verifytoken + "-" + level).set({ year, label: level === OTHER ? s["class"] : LEVELS[level][0], honour, serial, issuedOn, kind });
   const holder = document.createElement("div");
   new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken + "&cert=" + level, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
   const qr = holder.querySelector("canvas");
@@ -1057,6 +1066,11 @@ async function drawCert(s, level, year) {
     if (edge === "curve") x.quadraticCurveTo(mid, 510 + dy, 70, 390 + dy);
     else if (edge === "point") { x.lineTo(mid, 465 + dy); x.lineTo(70, 390 + dy); }
     else if (edge === "wave") x.bezierCurveTo(1600, 300 + dy, 700, 520 + dy, 70, 390 + dy);
+    else if (edge === "scallop") for (let a = 2269; a > 80; a -= 314) x.quadraticCurveTo(a - 157, 500 + dy, Math.max(a - 314, 70), 390 + dy);
+    else if (edge === "steps") [[1900, 390], [1800, 455], [540, 455], [440, 390], [70, 390]].forEach(([a, b]) => x.lineTo(a, b + dy));
+    else if (edge === "dip") x.bezierCurveTo(1800, 510 + dy, 540, 510 + dy, 70, 390 + dy);
+    else if (edge === "zig") for (let i = 1; i <= 14; i++) x.lineTo(2269 - i * 2199 / 14, (i % 2 ? 440 : 390) + dy);
+    else if (edge === "ripple") for (let a = 2269; a > 80; a -= 733) x.bezierCurveTo(a - 244, 480 + dy, a - 488, 320 + dy, Math.max(a - 733, 70), 390 + dy);
     else x.lineTo(70, (edge === "slant" ? 440 : 395) + dy);
   };
   const right = edge === "slant" ? 370 : 390;
@@ -1064,9 +1078,9 @@ async function drawCert(s, level, year) {
   [[gold, 16, 0], [color, 10, 24]].forEach(([tone, w, dy]) => { x.strokeStyle = tone; x.lineWidth = w; x.beginPath(); x.moveTo(2269, right + dy); under(dy); x.stroke(); });
   frame(34, 6, gold); frame(70, 10, gold); frame(96, 3, GOLD2);
   const corners = [[96, 96], [2243, 96], [96, 1558], [2243, 1558]];
-  if (edge === "point") corners.forEach(([a, b]) => { x.fillStyle = gold; x.save(); x.translate(a, b); x.rotate(Math.PI / 4); x.fillRect(-36, -36, 72, 72); x.restore(); });
-  if (edge === "flat") { frame(118, 2, NAVY); frame(132, 6, gold); }
-  if (edge === "wave") corners.forEach(([a, b]) => [56, 38, 18].forEach((r, i) => { x.fillStyle = i % 2 ? NAVY : gold; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); }));
+  if (edge === "point" || edge === "steps" || edge === "zig") corners.forEach(([a, b]) => { x.fillStyle = gold; x.save(); x.translate(a, b); x.rotate(Math.PI / 4); x.fillRect(-36, -36, 72, 72); x.restore(); });
+  if (edge === "flat" || edge === "dip") { frame(118, 2, NAVY); frame(132, 6, gold); }
+  if (edge === "wave" || edge === "scallop" || edge === "ripple") corners.forEach(([a, b]) => [56, 38, 18].forEach((r, i) => { x.fillStyle = i % 2 ? NAVY : gold; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); }));
   if (edge === "slant") [96, 2203].forEach(a => { x.fillStyle = NAVY; x.fillRect(a, 520, 40, 1038); x.fillStyle = gold; x.fillRect(a + 12, 520, 16, 1038); });
   // logo and photo medallions
   [[340, logo, "LOGO"], [1999, photo, "PHOTO"]].forEach(([a, img, missing]) => {
@@ -1085,12 +1099,12 @@ async function drawCert(s, level, year) {
   put("CERTIFICATE", mid, 620, 126, NAVY, TITLE, "900");
   x.fillStyle = color; x.beginPath();
   [[760, 642], [1578, 642], [1540, 679], [1578, 716], [760, 716], [798, 679]].forEach(([a, b]) => x.lineTo(a, b)); x.fill();
-  put("OF COMPLETION", mid, 695, 48, "#fff", TITLE, "700", 700);
+  put("OF " + kind.toUpperCase(), mid, 695, 48, "#fff", TITLE, "700", 700);
   put("This certificate is proudly presented to", mid, 780, 48, NAVY, BODY, "italic 600");
   put(name, mid, 912, 120, "#8a6514", NAMEFONT, "italic 700");
   line(mid, 945, 1200, gold, 6);
   put("Registration No: " + s.admissionnumber, mid, 995, 38, NAVY, BODY, "600");
-  put("for successfully completing", mid, 1060, 46, NAVY, BODY, "italic 600");
+  put({ Completion: "for successfully completing", Achievement: "for outstanding achievement in", Merit: "in recognition of merit in", Participation: "for active participation in", Graduation: "for successfully graduating from" }[kind], mid, 1060, 46, NAVY, BODY, "italic 600");
   put(label.toUpperCase(), mid, 1140, 80, color, TITLE, "900", 1100);
   put("Academic Year " + year, mid, 1205, 48, NAVY, BODY, "600");
   // side pictures: graduation cap (left), stacked books with a scroll (right)
@@ -1128,6 +1142,16 @@ async function drawCert(s, level, year) {
   image(head, 1830, 1335, 340, 125); image(stamp, 1580, 1315, 220, 160);
   if (!school.name) text(DIRECTOR, 1779, 1450, 40, INK, "bold", 640);
   text("School Director", 1779, 1500, 34, INK, "italic");
+  // award line, gold seal, serial number, issue date and security microtext
+  if (honour) put("★ " + honour + " ★", mid, 1243, 40, color, TITLE, "700", 900);
+  x.fillStyle = gold;
+  x.beginPath(); for (let i = 0; i < 48; i++) { const t = i * Math.PI / 24, r = i % 2 ? 78 : 92; x.lineTo(937 + r * Math.cos(t), 1365 + r * Math.sin(t)); } x.fill();
+  x.fillStyle = NAVY; x.beginPath(); x.arc(937, 1365, 65, 0, 7); x.fill();
+  put("★", 937, 1350, 40, "#fff", BODY); put("OFFICIAL", 937, 1383, 21, "#fff", TITLE, "700", 110); put("SEAL", 937, 1408, 21, "#fff", TITLE, "700", 110);
+  put("Certificate No: " + serial, 560, 1545, 28, NAVY, BODY, "700", 520);
+  put("Date of issue: " + issuedOn, 1779, 1545, 28, NAVY, BODY, "700", 520);
+  x.font = "700 13px sans-serif"; x.fillStyle = NAVY; x.textAlign = "center";
+  x.fillText((schoolName(s.school).toUpperCase() + " • ORIGINAL • ").repeat(30).slice(0, 220), mid, 1576, 2000);
   return c;
 }
 async function saveCerts(list, year, file, preview) {
@@ -1171,7 +1195,16 @@ function viewCerts(pages, download) {
   if (pages.length > 1) bar.append(button("Previous", () => go(-1)), button("Next", () => go(1)));
   const save = button("Download PDF", download);
   save.style.cssText = "background:#f2b705;color:#14284b";
-  bar.append(save, button("Close", () => view.remove()));
+  const photoCopy = button("Save as picture (to share)", () => {
+    const a = el("a"); a.href = pages[n]; a.download = "certificate-" + (n + 1) + ".jpg";
+    document.body.append(a); a.click(); a.remove();
+  });
+  const send = button("Share certificate", async () => {
+    const blob = await (await fetch(pages[n])).blob(), file = new File([blob], "certificate.jpg", { type: "image/jpeg" });
+    if (!navigator.canShare?.({ files: [file] })) return photoCopy.click();
+    navigator.share({ files: [file], title: "Certificate" }).catch(() => {});
+  });
+  bar.append(save, photoCopy, send, button("Close", () => view.remove()));
   view.append(count, img, bar);
   document.body.append(view);
   go(0);
