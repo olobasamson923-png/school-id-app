@@ -53,6 +53,9 @@ main.wide{max-width:1040px}
 .log{max-height:260px;overflow:auto;font-size:.9rem}.log p{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
 @media(min-width:760px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}}
 #styleButtons button[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:2px}
+#home{border-top:6px solid var(--gold);box-shadow:0 8px 24px #14284b1f}
+#home h2{margin:0;font-size:1.35rem}progress{width:100%;height:12px;accent-color:var(--ink)}
+button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -67,6 +70,20 @@ main.wide{max-width:1040px}
   <button id="loginBtn">Log in</button>
 </section>
 <section id="dash" hidden>
+  <div id="home" class="panel-box">
+    <h2 id="hello"></h2>
+    <p id="today" class="muted"></p>
+    <div id="homeStats" class="stats"></div>
+    <label>Active records with a photo: <strong id="readyText"></strong><progress id="readyBar" max="100" value="0"></progress></label>
+    <div class="tools">
+      <button type="button" data-go="add">Add a person</button>
+      <button type="button" data-go="design">Card designs</button>
+      <button type="button" data-go="print">Download all cards</button>
+      <button type="button" data-go="find">Find a record</button>
+      <button type="button" data-go="photos">Who needs a photo?</button>
+    </div>
+    <div id="homeList" class="log"></div>
+  </div>
   <details id="styleBox">
     <summary>Choose ID card design</summary>
     <label>School <select id="styleSchool"></select></label>
@@ -361,7 +378,33 @@ function drawExtras() {
     return b;
   }) : [el("p", "muted", "No IDs expired or expiring in the next 30 days.")]);
 }
+function drawHome() {
+  const now = new Date(), h = now.getHours();
+  $("hello").textContent = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  $("today").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const active = students.filter(s => s.active !== "false"), withPhoto = active.filter(s => s.photo).length;
+  const pct = active.length ? Math.round(withPhoto / active.length * 100) : 0;
+  $("readyText").textContent = pct + "%"; $("readyBar").value = pct;
+  $("homeStats").replaceChildren(...[
+    ["Students", active.filter(s => s.cardtype !== "Staff").length], ["Staff", active.filter(s => s.cardtype === "Staff").length],
+    ["Missing photos", active.length - withPhoto], ["Expiring in 30 days", active.filter(ISSUES["Expiring within 30 days"]).length]
+  ].map(([label, n]) => { const d = el("div", "stat"); d.append(el("strong", "", n), el("span", "", label)); return d; }));
+}
+$("home").addEventListener("click", e => {
+  const go = e.target.dataset.go;
+  if (!go) return;
+  const show = node => { node.open = true; node.scrollIntoView({ behavior: "smooth" }); };
+  if (go === "add") show([...$("dash").querySelectorAll("details")].find(d => d.querySelector("summary").textContent === "Add a student or staff"));
+  if (go === "design") show($("styleBox"));
+  if (go === "print") $("allCardsBtn").click();
+  if (go === "find") { $("search").scrollIntoView({ behavior: "smooth" }); $("search").focus(); }
+  if (go === "photos") {
+    const names = students.filter(s => s.active !== "false" && !s.photo).map(s => el("p", "", (s.studentname || s.admissionnumber) + (s["class"] ? ", " + s["class"] : "")));
+    $("homeList").replaceChildren(...(names.length ? names : [el("p", "", "Every active record has a photo.")]));
+  }
+});
 function drawDashboard() {
+  drawHome();
   drawExtras();
   $("kpis").innerHTML = $("stats").innerHTML;
   barChart("bySection", students.map(s => personSection(s) || "Not set"));
@@ -985,9 +1028,21 @@ async function drawCard(side, p, school, qr, style = savedStyle(school)) {
   box(0, 160, 1011, 8, 0, accent);
   dot(86, 80, 60, accent); dot(86, 80, 53, "#fff");
   if (logo) roundLogo(x, logo, 86, 80, 50); else text(title.split(/\s+/).map(w => w[0]).join("").slice(0, 3), 86, 92, 34, dark, 80, "center");
-  text(title.toUpperCase(), 165, 82, 48, "#fff", 800, "left", 900);
-  text(motto, 167, 124, 25, "#fff", 760, "left", 700);
+  box(755, 16, 235, 34, 9, GOLD); text("GENUINE DIGITAL CARD", 872, 39, 15, NAVY, 220, "center", 900);
+  text(title.toUpperCase(), 165, 82, 48, "#fff", 575, "left", 900);
+  text(motto, 167, 124, 25, "#fff", 575, "left", 700);
+  // security lines unique to this ID number
+  let seed = [...String(p.number || p.name)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  x.save(); x.globalAlpha = .14; x.strokeStyle = dark; x.lineWidth = 1;
+  for (let n = 0; n < 9; n++) {
+    const y = 190 + rand() * 360, a = 8 + rand() * 30, f = .008 + rand() * .025, shift = rand() * 7;
+    x.beginPath(); for (let i = 0; i <= 1011; i += 6) x.lineTo(i, y + a * Math.sin(i * f + shift)); x.stroke();
+  }
+  x.restore();
   box(0, 584, 1011, 54, 0, dark); box(0, 578, 1011, 6, 0, accent);
+  const micro = (top, size) => { x.font = "700 " + size + "px " + FONT; x.fillStyle = NAVY; x.textAlign = "left"; x.fillText((title.toUpperCase() + " • ").repeat(60), 0, top); };
+  micro(167, 7); micro(583, 5);
 
   if (side === "front") {
     const px = right ? 731 : 45, X = right ? 45 : 320;
@@ -1001,6 +1056,11 @@ async function drawCard(side, p, school, qr, style = savedStyle(school)) {
     } else text("PHOTO", px + 117, 352, 28, dark, 200, "center");
     box(px, 508, 235, 50, 25, dark);
     text(staff ? "STAFF ID CARD" : "STUDENT ID CARD", px + 117, 541, 21, "#fff", 215, "center");
+    if (photo) { // faint second photo as a security feature
+      x.save(); x.globalAlpha = .14; x.beginPath(); x.arc(X + 585, 315, 58, 0, 7); x.clip();
+      const r = Math.max(116 / photo.width, 116 / photo.height);
+      x.drawImage(photo, X + 585 - photo.width * r / 2, 315 - photo.height * r / 2, photo.width * r, photo.height * r); x.restore();
+    }
     text("FULL NAME", X, 201, 16);
     const name = nameParts(p.surname, p.given, p.other, p.name).filter(Boolean).join(" ") || p.name || "-";
     text(name.toUpperCase(), X, 244, 44, dark, 645, "left", 900);
@@ -1025,7 +1085,10 @@ async function drawCard(side, p, school, qr, style = savedStyle(school)) {
     const q = right ? 38 : 693, X = right ? 358 : 42;
     ["This card is the property of " + title + ".", "It is not transferable. If found,", "please return it to the school."].forEach((l, i) => text(l, X, 210 + i * 34, 23, "#111", 610));
     box(X, 315, 610, 62, 31, dark);
-    text("CALL THE SCHOOL", X + 28, 353, 18, accent, 200);
+    dot(X + 35, 346, 23, "#18bd58");
+    x.strokeStyle = "#fff"; x.lineWidth = 4; x.beginPath(); x.arc(X + 35, 346, 12, .65, 5.25); x.stroke();
+    x.beginPath(); x.moveTo(X + 27, 354); x.lineTo(X + 23, 360); x.lineTo(X + 33, 357); x.stroke();
+    text("CALL THE SCHOOL", X + 70, 353, 17, accent, 165);
     text(school.contactNumber || "[SCHOOL CONTACT NUMBER]", X + 245, 358, 31, "#fff", 340);
     const day = v => v ? v.split("-").reverse().join("/") : "-";
     [["DATE ISSUED", p.issued, X], ["EXPIRY DATE", p.expiry, X + 310]].forEach(([l, v, a]) => { text(l, a, 412, 17); text(day(v), a, 445, 29, "#111", 260); });
