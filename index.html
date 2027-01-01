@@ -655,11 +655,12 @@ function showFolders(found, cards) {
     Object.entries(types).forEach(([type, rows]) => {
       if (!rows.length) return;
       const inner = folder(school + "/" + type, (type === "Staff" ? "💼 " : "🎓 ") + type + " (" + rows.length + ")", searching || rows.some(([, c]) => c.querySelector("details[open]")));
-      const actions = (list, file) => [button("View certificates one by one", () => run(() => {
+      const certs = (list, file, preview) => () => run(() => {
         const picked = list.map(([s]) => s).filter(s => s.active !== "false")
           .map(s => type === "Staff" ? [s, OTHER, { award: $("certStaffAward").value }] : [s, levelOf(s["class"])]).filter(([, level]) => level > -1);
-        return saveCerts(picked, $("certYear").value.trim(), "certificates-" + file, true);
-      })), button("View ID cards one by one", () => run(() => downloadAllCards(list.map(([s]) => s), true))), button("ID cards for this folder (PDF)", () => run(() => downloadAllCards(list.map(([s]) => s)))), button("Download this folder (CSV)", () => exportRows(list.map(([s]) => s)))];
+        return saveCerts(picked, $("certYear").value.trim(), "certificates-" + file, preview);
+      });
+      const actions = (list, file) => [button("View certificates one by one", certs(list, file, true)), button("Download certificates (PDF)", certs(list, file, false)), button("View ID cards one by one", () => run(() => downloadAllCards(list.map(([s]) => s), true))), button("ID cards for this folder (PDF)", () => run(() => downloadAllCards(list.map(([s]) => s)))), button("Download this folder (CSV)", () => exportRows(list.map(([s]) => s)))];
       inner.append(...actions(rows, type.toLowerCase()));
       if (type === "Staff") inner.append(...rows.map(([, card]) => card));
       else {
@@ -1449,6 +1450,11 @@ function viewCerts(pages, download, noun = "Certificate") {
     frame.srcdoc = "<style>@page{size:A4 landscape;margin:0}body{margin:0}img{width:100%}</style><img src='" + pages[n] + "'>";
     view.append(frame);
   });
+  if (noun === "Certificate" && pages.length > 1) bar.append(button("Download this one (PDF)", () => {
+    const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    doc.addImage(pages[n], "JPEG", 0, 0, 297, 210);
+    doc.save("certificate-" + (n + 1) + ".pdf");
+  }));
   bar.append(save, photoCopy, send, ...(noun === "Certificate" ? [print] : []), button("Close", () => view.remove()));
   view.append(count, img, bar);
   document.body.append(view);
