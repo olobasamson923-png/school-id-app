@@ -346,22 +346,41 @@ function choicePicker(text, choices, value, empty) {
   return wrap;
 }
 const levelPicker = value => choicePicker("Level shown on card", LEVEL_CHOICES, value, "Automatic (from class)");
-function dutyPicker(s = {}) {
-  const pick = choicePicker("Responsibility shown on card", DUTY_CHOICES, s.duty || (s.classled ? "Class Teacher" : ""), "None");
-  const detail = el("input"); detail.maxLength = 30; detail.value = s.classled || s.dutyinfo || "";
-  detail.setAttribute("aria-label", "Class, subject or department");
+function dutyRow(text, duty, info) {
+  const pick = choicePicker(text, DUTY_CHOICES, duty, "None");
+  const detail = el("input"); detail.maxLength = 30; detail.value = info;
+  detail.setAttribute("aria-label", text + ": class, subject or department");
   const hint = () => {
     detail.hidden = !pick.select.value;
     detail.placeholder = /class teacher/i.test(pick.select.value) ? "Class taught, e.g. P4 Light" : "Subject, department or area (optional)";
   };
   pick.select.addEventListener("change", hint); hint(); pick.append(detail);
   const read = pick.read;
-  pick.read = () => {
-    const duty = read(), info = duty ? detail.value.trim() : "", teacher = duty === "Class Teacher";
-    // classled stays for class teachers only, because certificates use it to find their signature
-    return { duty, classled: teacher ? info : "", dutyinfo: teacher ? "" : info };
-  };
+  pick.read = () => { const duty = read(); return { duty, info: duty ? detail.value.trim() : "" }; };
   return pick;
+}
+// Up to two responsibilities. classled holds the class of a class teacher, because certificates use it to find the signature.
+function dutyPicker(s = {}) {
+  const first = s.duty || (s.classled ? "Class Teacher" : ""), second = s.duty2 || "";
+  const a = dutyRow("Responsibility shown on card", first, first === "Class Teacher" ? s.classled || "" : s.dutyinfo || "");
+  const b = dutyRow("Second responsibility (optional)", second, second === "Class Teacher" ? s.classled || "" : s.duty2info || "");
+  const wrap = el("div"); wrap.append(a, b);
+  wrap.read = () => {
+    const rows = [a.read(), b.read()].filter(r => r.duty);
+    const [one = { duty: "", info: "" }, two = { duty: "", info: "" }] = rows;
+    const teacher = rows.find(r => r.duty === "Class Teacher");
+    const other = r => r === teacher ? "" : r.info;
+    return { duty: one.duty, dutyinfo: other(one), duty2: two.duty, duty2info: other(two), classled: teacher ? teacher.info : "" };
+  };
+  return wrap;
+}
+// Text lines for the card's responsibility box
+function dutyLines(p) {
+  const first = p.duty || (p.classled ? "Class Teacher" : "");
+  const rows = [[first, p.dutyinfo], [p.duty2, p.duty2info]].filter(r => r[0])
+    .map(([duty, info]) => [duty, duty === "Class Teacher" ? p.classled : info]);
+  if (rows.length === 1) return rows[0].filter(Boolean);
+  return rows.map(r => r.filter(Boolean).join(" · "));
 }
 function simpleLevel(group) {
   const full = sectionOf(group);
@@ -381,8 +400,9 @@ function cardWords(p, school) {
     title: staff ? school.staffTitle || "STAFF ID CARD" : school.studentTitle || "STUDENT ID CARD",
     heading: staff ? "DEPARTMENT" : only ? "LEVEL" : school.classWord || "CLASS",
     group: only ? level : p.group,
-    extraLabel: !staff ? "LEVEL" : p.classled ? "CLASS TEACHER OF" : p.duty && p.dutyinfo ? p.duty.toUpperCase() : "RESPONSIBILITY",
-    extra: staff ? p.classled || p.dutyinfo || p.duty : only || mode === "class" ? "" : level
+    extraLabel: !staff ? "LEVEL" : p.duty2 ? "RESPONSIBILITIES" : "RESPONSIBILITY",
+    extra: staff ? dutyLines(p)[0] || "" : only || mode === "class" ? "" : level,
+    extra2: staff ? dutyLines(p)[1] || "" : ""
   };
 }
 const personSection = s => sectionOf(s.cardtype === "Staff" ? s.classled : s["class"]);
@@ -993,8 +1013,8 @@ function editForm(s) {
       const values = {};
       FIELDS.forEach(([k]) => values[k] = k === "studentPhone" || k === "class" ? inputs[k].read() : inputs[k].value.trim());
       const staffCard = values.cardType === "Staff";
-      const role = staffCard ? duty.read() : { duty: "", classled: "", dutyinfo: "" };
-      if (role.duty === "Class Teacher" && !role.classled) return say("Enter the class taught, or choose another responsibility.");
+      const role = staffCard ? duty.read() : { duty: "", classled: "", dutyinfo: "", duty2: "", duty2info: "" };
+      if ([role.duty, role.duty2].includes("Class Teacher") && !role.classled) return say("Enter the class taught, or choose another responsibility.");
       const changes = { position: position.value.trim(), ...role, level: staffCard ? "" : level.read(), issued: issued.value, expiry: expiry.value, emergency: emergency.value.trim(), blood: blood.value.trim().toUpperCase() };
       if (photo.files[0]) changes.photo = await shrink(photo.files[0]);
       if (signature.files[0]) changes.signature = await fit(signature.files[0]);
@@ -1019,7 +1039,7 @@ async function publish(s, changes = {}, reload = true) {
   const active = changes.active ?? s.active !== "false";
   const batch = db.batch();
   const extra = {};
-  ["issued", "expiry", "signature", "position", "classled", "duty", "dutyinfo", "level", "emergency", "blood"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
+  ["issued", "expiry", "signature", "position", "classled", "duty", "dutyinfo", "duty2", "duty2info", "level", "emergency", "blood"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
   batch.update(s.ref, { verifyToken: token, photo, active, ...extra });
   const card = {
     name: s.studentname, surname: s.surname || "", given: s.givenname || "", other: s.othername || "", type: s.cardtype || "Student", group: s["class"] || "", school: s.school || "", photo, active,
@@ -1188,7 +1208,11 @@ async function drawCard(side, p, school, qr, style = savedStyle(school)) {
       else text(value || "-", a, b + 35, 30, "#111", 300);
     });
     const extra = wording.extra;
-    if (extra) { text(wording.extraLabel, X + 340, 510, 17, dark, 300); text(extra, X + 340, 545, 27, "#111", 300); }
+    if (extra) {
+      text(wording.extraLabel, X + 340, 510, 17, dark, 300);
+      text(extra, X + 340, wording.extra2 ? 537 : 545, wording.extra2 ? 22 : 27, "#111", 300);
+      if (wording.extra2) text(wording.extra2, X + 340, 565, 22, "#111", 300);
+    }
     fit(holder, X, 478, 270, 68);
     box(X, 549, 270, 2, 0, dark); text("Holder's signature", X + 135, 569, 16, dark, 270, "center", 700);
     text(words, 505, 619, 22, "#fff", 950, "center", 700);
@@ -1389,7 +1413,10 @@ async function drawClassic(side, p, school, qr) {
     });
     if (wording.extra) {
       text(wording.extraLabel, 660, 510, 19, BLUE, 300, 700);
-      text(wording.extra, 660, 546, 31, NAVY, 300, 800);
+      if (wording.extra2) {
+        text(wording.extra, 660, 536, 23, NAVY, 320, 800);
+        text(wording.extra2, 660, 565, 23, NAVY, 320, 800);
+      } else text(wording.extra, 660, 546, 31, NAVY, 320, 800);
     }
     fit(holder, 335, 478, 270, 66);
     x.fillStyle = NAVY; x.fillRect(335, 545, 270, 2);
@@ -1418,13 +1445,13 @@ async function drawClassic(side, p, school, qr) {
     text("Reach out to the school on:", 130, 363, 28, "#fff", 475, 900);
     x.restore();
 
-    text(school.contactNumber || "[SCHOOL CONTACT NUMBER]", 335, 424, 38, NAVY, 570, 900, "center");
+    text(school.contactNumber || "[SCHOOL CONTACT NUMBER]", 335, 416, 36, NAVY, 570, 900, "center");
 
     // Issue and expiry dates.
-    text("DATE ISSUED", 48, 440, 20, BLUE, 250, 900);
-    text(day(p.issued), 48, 477, 30, NAVY, 260, 900);
-    text("EXPIRY DATE", 385, 440, 20, BLUE, 250, 900);
-    text(day(p.expiry), 385, 477, 30, NAVY, 250, 900);
+    text("DATE ISSUED", 48, 447, 20, BLUE, 250, 900);
+    text(day(p.issued), 48, 482, 30, NAVY, 260, 900);
+    text("EXPIRY DATE", 385, 447, 20, BLUE, 250, 900);
+    text(day(p.expiry), 385, 482, 30, NAVY, 250, 900);
 
     const sos = p.emergency ? "Emergency: " + p.emergency : "";
     if (sos) text(sos, 48, 522, 20, NAVY, 250, 900);
@@ -2146,9 +2173,9 @@ $("addBtn").onclick = async () => {
   if (!data.surname) return say("Enter the surname.");
   data.studentName = fullName(data);
   const staffCard = data.cardType === "Staff";
-  Object.assign(data, staffCard ? addDutyPick.read() : { duty: "", classled: "", dutyinfo: "" });
+  Object.assign(data, staffCard ? addDutyPick.read() : { duty: "", classled: "", dutyinfo: "", duty2: "", duty2info: "" });
   data.level = staffCard ? "" : addLevelPick.read();
-  if (data.duty === "Class Teacher" && !data.classled) return say("Enter the class taught, or choose another responsibility.");
+  if ([data.duty, data.duty2].includes("Class Teacher") && !data.classled) return say("Enter the class taught, or choose another responsibility.");
   $("addBtn").disabled = true;
   busy("Saving...");
   try {
