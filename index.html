@@ -350,7 +350,7 @@ const levelPicker = value => choicePicker("Level shown on card", LEVEL_CHOICES, 
 // Ready-made sections and classes for "Class taught". Changes to the list are remembered on this device.
 const SECTION_GROUPS = {
   "Early years": ["Daycare", "Kindergarten", "Pre-Primary", "Nursery", "Baby Class", "Middle Class", "Top Class"],
-  "Primary": ["Primary", "Lower Primary", "Upper Primary", "P1", "P2", "P3", "P4", "P5", "P6", "P7"],
+  "Primary": ["PRIMARY", "PRIMARY SECTION", "Lower Primary", "Upper Primary", "P1", "P2", "P3", "P4", "P5", "P6", "P7"],
   "Secondary": ["Secondary", "O Level", "S1", "S2", "S3", "S4", "A Level", "S5", "S6"],
   "Teacher training": ["PTC", "TTC", "NTC", "Early Childhood Teacher Training"],
   "Health": ["Nursing School", "Midwifery School", "Medical School", "Clinical Medicine", "Pharmacy School", "Laboratory Training"],
@@ -1241,9 +1241,11 @@ async function drawCard(side, p, school, qr, style = savedStyle(school)) {
       const r = Math.max(116 / photo.width, 116 / photo.height);
       x.drawImage(photo, X + 585 - photo.width * r / 2, 315 - photo.height * r / 2, photo.width * r, photo.height * r); x.restore();
     }
-    text("FULL NAME", X, 201, 16);
-    const name = nameParts(p.surname, p.given, p.other, p.name).filter(Boolean).join(" ") || p.name || "-";
-    text(name.toUpperCase(), X, 244, 44, dark, 645, "left", 900);
+    nameParts(p.surname, p.given, p.other, p.name).forEach((value, i) => {
+      const left = X + [0, 230, 455][i], width = [215, 210, 190][i];
+      text(["SURNAME", "GIVEN NAME", "OTHER NAME"][i], left, 201, 16, dark, width);
+      text(value || "-", left, 244, 34, dark, width, "left", 900);
+    });
     const role = (staff ? p.position || "Staff Member" : "Student").toUpperCase();
     x.font = "800 24px " + FONT;
     box(X, 262, Math.min(x.measureText(role).width + 36, 645), 42, 21, accent);
