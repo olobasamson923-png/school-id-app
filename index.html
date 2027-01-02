@@ -106,7 +106,7 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
     <label>Staff card title <select id="staffTitle"><option>STAFF ID CARD</option><option>SERVICE CARD</option></select></label>
     <label>Student card title <select id="studentTitle"><option>STUDENT ID CARD</option><option>STUDENT CARD</option><option>GRADE CARD</option></select></label>
     <label>Student class heading <select id="classWord"><option>CLASS</option><option>GRADE</option></select></label>
-    <label>Class and level on student cards <select id="levelMode"><option value="detailed">Class + detailed level (e.g. P5, Upper Primary)</option><option value="simple">Class + simple level (e.g. P5, Primary)</option><option value="level">Simple level only (e.g. Primary)</option><option value="class">Class only</option></select></label>
+    <label>Class and level on student cards <select id="levelMode"><option value="simple">Class + simple level (e.g. P5, Primary)</option><option value="detailed">Class + detailed level (e.g. P5, Upper Primary)</option><option value="level">Simple level only (e.g. Primary)</option><option value="class">Class only</option></select></label>
     <button type="button" id="wordSave">Save card wording for this school</button>
     <div id="stylePreview"></div>
     <p id="styleState" role="status"></p>
@@ -122,11 +122,8 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
     <input id="otherName" placeholder="Other name (if any)">
     <input id="admissionNumber" placeholder="ID number (leave blank to create automatically)">
     <div id="class"></div>
-    <div id="addTeacher" hidden>
-      <label><input id="isTeacher" type="checkbox" style="width:auto"> This staff member is a class teacher</label>
-      <input id="addClassled" placeholder="Class taught, e.g. P4 Light" maxlength="30" hidden>
-    </div>
-    <label id="addLevelBox">Level shown on card <select id="addLevel"></select></label>
+    <div id="addDuty"></div>
+    <div id="addLevel"></div>
     <select id="gender"><option value="">Gender</option><option>MALE</option><option>FEMALE</option></select>
     <input id="dateOfBirth" placeholder="Date of birth (DD/MM/YYYY)">
     <div id="studentPhone"></div>
@@ -327,27 +324,65 @@ function sectionOf(group = "") {
   if (m) return Number(m[1]) <= 3 ? "LOWER PRIMARY" : "UPPER PRIMARY";
   return "OTHER SECTION";
 }
-const LEVEL_CHOICES = ["NURSERY", "PRIMARY", "O LEVEL", "A LEVEL", "SECONDARY", "TTC", "TVET", "UNIVERSITY"];
-function fillLevels(select, value = "") {
-  select.replaceChildren(new Option("Automatic (from class)", ""), ...LEVEL_CHOICES.map(v => new Option(v, v)));
-  select.value = value;
+const LEVEL_CHOICES = ["DAYCARE", "NURSERY", "BABY CLASS", "MIDDLE CLASS", "TOP CLASS", "PRIMARY", "LOWER PRIMARY", "UPPER PRIMARY", "SECONDARY", "O LEVEL", "A LEVEL",
+  "YEAR ONE", "YEAR TWO", "YEAR THREE", "YEAR FOUR", "YEAR FIVE", "YEAR SIX", "YEAR SEVEN", "TTC", "TVET", "VOCATIONAL", "COLLEGE", "INSTITUTE", "POLYTECHNIC", "UNIVERSITY",
+  "CERTIFICATE", "DIPLOMA", "BACHELOR'S DEGREE", "POSTGRADUATE", "MASTERS", "PHD", "NURSING", "MEDICAL SCHOOL", "LAW SCHOOL", "BUSINESS SCHOOL", "HOSPITALITY", "SPECIAL NEEDS", "ADULT EDUCATION"];
+const DUTY_CHOICES = ["Class Teacher", "Assistant Class Teacher", "Subject Teacher", "Head of Department", "Head of Section", "Headteacher", "Deputy Headteacher", "Director of Studies", "Dean of Studies",
+  "Discipline Master", "Discipline Mistress", "Senior Teacher", "Games Teacher", "Club Patron", "Patron", "Matron", "Boarding Master", "School Nurse", "Counsellor", "Chaplain", "Lecturer", "Instructor",
+  "Administrator", "Secretary", "Accountant", "Bursar", "Cashier", "Librarian", "Laboratory Technician", "ICT Officer", "Store Keeper", "Driver", "Cook", "Cleaner", "Security Guard", "Gate Keeper", "Compound Worker", "Intern"];
+const OWN = "__own__";
+// A list of choices with "type your own"
+function choicePicker(text, choices, value, empty) {
+  const wrap = el("div"), label = el("label", "", text), select = el("select"), own = el("input");
+  select.add(new Option(empty, ""));
+  choices.forEach(v => select.add(new Option(v, v)));
+  select.add(new Option("Other (type your own)", OWN));
+  own.maxLength = 30; own.placeholder = "Type it here"; own.setAttribute("aria-label", text);
+  const toggle = () => own.hidden = select.value !== OWN;
+  select.onchange = toggle;
+  wrap.set = v => { const known = !v || choices.includes(v); select.value = known ? v || "" : OWN; own.value = known ? "" : v; toggle(); };
+  wrap.read = () => select.value === OWN ? own.value.trim() : select.value;
+  label.append(select); wrap.append(label, own); wrap.select = select; wrap.set(value);
+  return wrap;
+}
+const levelPicker = value => choicePicker("Level shown on card", LEVEL_CHOICES, value, "Automatic (from class)");
+function dutyPicker(s = {}) {
+  const pick = choicePicker("Responsibility shown on card", DUTY_CHOICES, s.duty || (s.classled ? "Class Teacher" : ""), "None");
+  const detail = el("input"); detail.maxLength = 30; detail.value = s.classled || s.dutyinfo || "";
+  detail.setAttribute("aria-label", "Class, subject or department");
+  const hint = () => {
+    detail.hidden = !pick.select.value;
+    detail.placeholder = /class teacher/i.test(pick.select.value) ? "Class taught, e.g. P4 Light" : "Subject, department or area (optional)";
+  };
+  pick.select.addEventListener("change", hint); hint(); pick.append(detail);
+  const read = pick.read;
+  pick.read = () => {
+    const duty = read(), info = duty ? detail.value.trim() : "", teacher = duty === "Class Teacher";
+    // classled stays for class teachers only, because certificates use it to find their signature
+    return { duty, classled: teacher ? info : "", dutyinfo: teacher ? "" : info };
+  };
+  return pick;
 }
 function simpleLevel(group) {
   const full = sectionOf(group);
   const short = { "NURSERY SECTION": "NURSERY", "LOWER PRIMARY": "PRIMARY", "UPPER PRIMARY": "PRIMARY", "SECONDARY SCHOOL": "SECONDARY", "TEACHER TRAINING": "TTC", "OTHER SECTION": "" };
-  return short[full] ?? full;
+  const level = short[full] ?? full;
+  if (level) return level;
+  const year = /\byear\s*(one|two|three|four|five|six|seven|[1-7])\b/i.exec(group || "");
+  const words = ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN"];
+  return year ? "YEAR " + (words[year[1] - 1] || year[1].toUpperCase()) : "";
 }
 // The two lower boxes of a student card, following the school's wording choices
 function cardWords(p, school) {
-  const staff = p.type === "Staff", mode = school.levelMode || "detailed";
+  const staff = p.type === "Staff", mode = school.levelMode || "simple";
   const level = p.level || (mode === "detailed" ? sectionOf(p.group) : simpleLevel(p.group));
   const only = !staff && mode === "level" && level;
   return {
     title: staff ? school.staffTitle || "STAFF ID CARD" : school.studentTitle || "STUDENT ID CARD",
     heading: staff ? "DEPARTMENT" : only ? "LEVEL" : school.classWord || "CLASS",
     group: only ? level : p.group,
-    extraLabel: staff ? "CLASS TEACHER OF" : "LEVEL",
-    extra: staff ? p.classled : only || mode === "class" ? "" : level
+    extraLabel: !staff ? "LEVEL" : p.classled ? "CLASS TEACHER OF" : p.duty && p.dutyinfo ? p.duty.toUpperCase() : "RESPONSIBILITY",
+    extra: staff ? p.classled || p.dutyinfo || p.duty : only || mode === "class" ? "" : level
   };
 }
 const personSection = s => sectionOf(s.cardtype === "Staff" ? s.classled : s["class"]);
@@ -931,22 +966,15 @@ function editForm(s) {
     l.append(i); box.append(l); return i;
   };
   const position = field("Job title (staff only)", "text", s.position);
-  const classled = field("Class teacher of (staff only, e.g. P4 Light)", "text", s.classled);
-  position.maxLength = 40; classled.maxLength = 30;
-  const tickRow = el("label"), tick = el("input");
-  tick.type = "checkbox"; tick.style.width = "auto"; tick.checked = !!s.classled;
-  tickRow.append(tick, " This staff member is a class teacher");
-  classled.parentElement.before(tickRow);
-  classled.parentElement.firstChild.textContent = "Class taught (e.g. P4 Light)";
-  const levelRow = el("label", "", "Level shown on card"), level = el("select");
-  fillLevels(level, s.level || ""); levelRow.append(level); classled.parentElement.after(levelRow);
+  position.maxLength = 40;
+  const duty = dutyPicker(s), level = levelPicker(s.level || "");
+  box.append(duty, level);
   const toggleRole = () => {
     const staff = inputs.cardType.value === "Staff";
-    position.parentElement.hidden = tickRow.hidden = !staff;
-    classled.parentElement.hidden = !staff || !tick.checked;
-    levelRow.hidden = staff;
+    position.parentElement.hidden = duty.hidden = !staff;
+    level.hidden = staff;
   };
-  tick.onchange = toggleRole; inputs.cardType.addEventListener("change", toggleRole); toggleRole();
+  inputs.cardType.addEventListener("change", toggleRole); toggleRole();
   const issued = field("Date issued", "date", s.issued), expiry = field("Expiry date", "date", s.expiry);
   const emergency = field("Emergency contact (optional, visible to anyone who scans)", "text", s.emergency);
   const blood = field("Blood group (only with consent, visible to anyone who scans)", "text", s.blood);
@@ -964,8 +992,10 @@ function editForm(s) {
     button("Save changes", () => run(async () => {
       const values = {};
       FIELDS.forEach(([k]) => values[k] = k === "studentPhone" || k === "class" ? inputs[k].read() : inputs[k].value.trim());
-      if (values.cardType === "Staff" && tick.checked && !classled.value.trim()) return say("Enter the class taught, or untick class teacher.");
-      const changes = { position: position.value.trim(), classled: values.cardType === "Staff" && tick.checked ? classled.value.trim() : "", level: values.cardType === "Staff" ? "" : level.value, issued: issued.value, expiry: expiry.value, emergency: emergency.value.trim(), blood: blood.value.trim().toUpperCase() };
+      const staffCard = values.cardType === "Staff";
+      const role = staffCard ? duty.read() : { duty: "", classled: "", dutyinfo: "" };
+      if (role.duty === "Class Teacher" && !role.classled) return say("Enter the class taught, or choose another responsibility.");
+      const changes = { position: position.value.trim(), ...role, level: staffCard ? "" : level.read(), issued: issued.value, expiry: expiry.value, emergency: emergency.value.trim(), blood: blood.value.trim().toUpperCase() };
       if (photo.files[0]) changes.photo = await shrink(photo.files[0]);
       if (signature.files[0]) changes.signature = await fit(signature.files[0]);
       if (!values.surname) return say("Enter the surname.");
@@ -989,7 +1019,7 @@ async function publish(s, changes = {}, reload = true) {
   const active = changes.active ?? s.active !== "false";
   const batch = db.batch();
   const extra = {};
-  ["issued", "expiry", "signature", "position", "classled", "level", "emergency", "blood"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
+  ["issued", "expiry", "signature", "position", "classled", "duty", "dutyinfo", "level", "emergency", "blood"].forEach(k => extra[k] = changes[k] ?? s[k] ?? "");
   batch.update(s.ref, { verifyToken: token, photo, active, ...extra });
   const card = {
     name: s.studentname, surname: s.surname || "", given: s.givenname || "", other: s.othername || "", type: s.cardtype || "Student", group: s["class"] || "", school: s.school || "", photo, active,
@@ -1209,7 +1239,7 @@ async function previewStyle(n) {
   $("stylePreview").replaceChildren(...sides);
   $("styleState").textContent = STYLES[n][0] + (n === savedStyle(school) ? " is saved for printing." : " is a preview. Tap Save to print with it.");
 }
-const WORD_DEFAULTS = { staffTitle: "STAFF ID CARD", studentTitle: "STUDENT ID CARD", classWord: "CLASS", levelMode: "detailed" };
+const WORD_DEFAULTS = { staffTitle: "STAFF ID CARD", studentTitle: "STUDENT ID CARD", classWord: "CLASS", levelMode: "simple" };
 async function showWords() {
   const school = await styleSchoolData();
   Object.entries(WORD_DEFAULTS).forEach(([k, v]) => $(k).value = school[k] || v);
@@ -2067,13 +2097,13 @@ let addPhones = phoneList("");
 $("studentPhone").append(addPhones);
 let addDepts = deptList("", $("cardType"));
 $("class").append(addDepts);
-fillLevels($("addLevel"));
+let addDutyPick = dutyPicker(), addLevelPick = levelPicker("");
+$("addDuty").append(addDutyPick); $("addLevel").append(addLevelPick);
 const toggleAdd = () => {
   const staff = $("cardType").value === "Staff";
-  $("addTeacher").hidden = !staff; $("addLevelBox").hidden = staff;
-  $("addClassled").hidden = !$("isTeacher").checked;
+  $("addDuty").hidden = !staff; $("addLevel").hidden = staff;
 };
-$("cardType").addEventListener("change", toggleAdd); $("isTeacher").onchange = toggleAdd; toggleAdd();
+$("cardType").addEventListener("change", toggleAdd); toggleAdd();
 $("schoolPick").onchange = () => run(lockSchool);
 $("newSchoolBtn").onclick = () => run(async () => {
   const name = $("newName").value.trim(), code = $("newCode").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""), id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -2115,10 +2145,10 @@ $("addBtn").onclick = async () => {
   FIELDS.forEach(([k]) => data[k] = k === "studentPhone" ? addPhones.read() : k === "class" ? addDepts.read() : $(k).value.trim());
   if (!data.surname) return say("Enter the surname.");
   data.studentName = fullName(data);
-  const teacher = data.cardType === "Staff" && $("isTeacher").checked;
-  data.classled = teacher ? $("addClassled").value.trim() : "";
-  data.level = data.cardType === "Staff" ? "" : $("addLevel").value;
-  if (teacher && !data.classled) return say("Enter the class taught, or untick class teacher.");
+  const staffCard = data.cardType === "Staff";
+  Object.assign(data, staffCard ? addDutyPick.read() : { duty: "", classled: "", dutyinfo: "" });
+  data.level = staffCard ? "" : addLevelPick.read();
+  if (data.duty === "Class Teacher" && !data.classled) return say("Enter the class taught, or choose another responsibility.");
   $("addBtn").disabled = true;
   busy("Saving...");
   try {
@@ -2132,7 +2162,7 @@ $("addBtn").onclick = async () => {
     FIELDS.forEach(([k]) => { if (!["cardType", "studentPhone", "class", "school"].includes(k)) $(k).value = ""; });
     addPhones = phoneList(""); $("studentPhone").replaceChildren(addPhones);
     addDepts = deptList("", $("cardType")); $("class").replaceChildren(addDepts);
-    $("isTeacher").checked = false; $("addClassled").value = ""; $("addLevel").value = ""; toggleAdd();
+    addDutyPick = dutyPicker(); $("addDuty").replaceChildren(addDutyPick); addLevelPick.set("");
     $("search").value = data.admissionNumber; $("section").value = "";
     await load(); openTab("Records"); say("Added. ID number: " + data.admissionNumber + ". Clear the search box to see everyone.");
   } catch (e) { say("Couldn't add record: " + e.message); }
