@@ -154,8 +154,10 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
     <label>Academic year <input id="certYear" type="text" inputmode="text" maxlength="11" placeholder="2026 or 2026-2027"></label>
     <label>Date of issue <input id="certDate" type="date"></label>
     <p><strong>Training details</strong> (leave the programme blank for ordinary certificates)</p>
-    <label>Certificate title <input id="trTitle" maxlength="70" placeholder="e.g. Certificate of Professional Development"></label>
-    <label>Training programme or subject <input id="trProgramme" maxlength="80"></label>
+    <label>Certificate title <input id="trTitle" maxlength="70" placeholder="Choose below or type your own"></label>
+    <div id="trTitlePick"></div>
+    <label>Training programme or subject <input id="trProgramme" maxlength="120" placeholder="Choose below or type your own"></label>
+    <div id="trProgrammePick"></div>
     <label>Training institution or organising body <input id="trBody" maxlength="70"></label>
     <label>Facilitator's name <input id="trFacilitator" maxlength="50"></label>
     <label>Facilitator's signature <input id="trSign" type="file" accept="image/*"></label>
@@ -1875,6 +1877,40 @@ $("stylePreviewBtn").onclick = () => run(async () => {
   viewCerts([picture], () => say("This is only a sample. Make a real certificate from a record."), "Sample");
 });
 $("certDate").value = isoDay(new Date());
+// ready-made certificate titles and subjects, plus the ones typed and added on this device
+[["trTitle", ["Certificate of Completion", "Certificate of Participation", "Certificate of Attendance", "Certificate of Achievement", "Certificate of Professional Development"], false],
+ ["trProgramme", ["ICT in Education", "Classroom Management", "Lesson Planning", "Competence-Based Curriculum", "Learner Assessment", "Early Childhood Development", "Inclusive Education", "Guidance and Counselling", "School Leadership and Management", "English", "Mathematics", "Science"], true]
+].forEach(([id, ready, many]) => {
+  const input = $(id), pick = el("select"), tools = el("div", "tools"), store = "zentiq-" + id;
+  let own = [];
+  try { own = JSON.parse(localStorage.getItem(store)) || []; } catch {}
+  const fillList = () => pick.replaceChildren(new Option(many ? "Add a subject from the list…" : "Choose a title…", ""), ...[...own, ...ready].map(n => new Option(n, n)));
+  const keep = () => { try { localStorage.setItem(store, JSON.stringify(own)); } catch { say("This browser couldn't save your list."); } fillList(); };
+  pick.setAttribute("aria-label", many ? "Ready-made subjects" : "Ready-made titles");
+  pick.onchange = () => {
+    const chosen = pick.value, had = input.value.split(",").map(v => v.trim()).filter(Boolean);
+    pick.value = "";
+    if (!chosen) return;
+    const next = !many ? chosen : had.includes(chosen) ? had.join(", ") : [...had, chosen].join(", ");
+    if (next.length > input.maxLength) return say("That is too long to fit on the certificate.");
+    input.value = next;
+  };
+  const add = button("Save to my list", () => {
+    const typed = input.value.trim();
+    if (!typed) return say("Type it in the box first.");
+    if (![...own, ...ready].includes(typed)) own.unshift(typed);
+    keep(); say("Saved to your list.");
+  });
+  const remove = button("Remove from my list", () => {
+    const typed = input.value.trim();
+    if (!own.includes(typed)) return say("Type or choose one of your own saved entries first.");
+    own = own.filter(n => n !== typed); keep(); say("Removed from your list.");
+  });
+  add.type = remove.type = "button";
+  tools.append(add, remove);
+  fillList();
+  $(id + "Pick").append(pick, tools);
+});
 Object.keys(STAFF_AWARDS).forEach(n => $("certStaffAward").add(new Option(n, n)));
 $("certStaffBtn").onclick = () => run(() => {
   const list = displayedRecords().filter(s => s.cardtype === "Staff" && s.active !== "false").map(s => [s, OTHER, { award: $("certStaffAward").value }]);
