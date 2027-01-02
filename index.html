@@ -79,6 +79,7 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
     <summary>Choose certificate design</summary>
     <label>Certificates for <select id="pickGroup"><option value="students">Students</option><option value="staff">Staff</option></select></label>
     <label>Name font <select id="pickFont"></select></label>
+    <label>Academic year <input id="pickYear" type="text" maxlength="11" placeholder="2026 or 2026-2027"></label>
     <div id="certPreview"></div>
     <p id="certState" role="status"></p>
     <button type="button" id="certPickSave">Save this certificate design</button>
@@ -1955,13 +1956,29 @@ function certBox(s) {
   date.type = "date"; date.setAttribute("aria-label", "Date of issue"); date.value = $("certDate").value;
   date.onchange = () => $("certDate").value = date.value;
   box.addEventListener("toggle", () => date.value = $("certDate").value);
-  box.append(head, ...(staff ? [role, roles, award] : [pick, position]), design, font, ...toggles, el("label", "", "Date of issue"), date, comment, button("View certificate", () => run(async () => {
+  const year = el("input");
+  year.maxLength = 11; year.placeholder = "2026 or 2026-2027"; year.value = $("certYear").value;
+  year.onchange = () => setYear(year.value);
+  box.addEventListener("toggle", () => year.value = $("certYear").value);
+  const yearLabel = el("label", "", staff ? "Year" : "Academic year");
+  yearLabel.append(year);
+  box.append(head, yearLabel, ...(staff ? [role, roles, award] : [pick, position]), design, font, ...toggles, el("label", "", "Date of issue"), date, comment, button("View certificate", () => run(async () => {
     if (pick.value < 0) return say("Choose the level completed.");
     await saveCerts([[s, +pick.value, { position: position.value.trim(), comment: comment.value.trim(), role: role.value.trim(), award: award.value }]], $("certYear").value.trim(), (s.admissionnumber || "student").replace(/[^a-z0-9]+/gi, "-") + "-certificate", true);
   })));
   return box;
 }
-$("certYear").value = new Date().getFullYear();
+// One academic year shared by every box, remembered on this device
+function setYear(value) {
+  const year = value.replace(/\s+/g, "").replace(/[\u2013\u2014\/]/g, "-");
+  $("certYear").value = $("pickYear").value = year;
+  try { localStorage.setItem("zentiq-certYear", year); } catch {}
+}
+let keptYear = "";
+try { keptYear = localStorage.getItem("zentiq-certYear") || ""; } catch {}
+$("certYear").value = $("pickYear").value = keptYear || new Date().getFullYear();
+$("certYear").onchange = () => setYear($("certYear").value);
+$("pickYear").onchange = () => { setYear($("pickYear").value); run(() => previewCert(pickedCert)); };
 $("styleGroup").onchange = syncStyle;
 Object.entries(STYLE_FIELDS).forEach(([key, id]) => $(id).onchange = () => styles[$("styleGroup").value][key] = $(id)[prop(key)]);
 syncStyle();
