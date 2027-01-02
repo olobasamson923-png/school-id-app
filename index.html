@@ -527,7 +527,7 @@ async function downloadAllCards(records, preview) {
       if (!found[id]) { const d = await schoolDoc(id).get(); found[id] = d.exists ? d.data() : {}; }
       const school = found[id];
       const { token, card } = await publish(s, {}, false);
-      card.code = cardCode(token, school.name || SCHOOL_NAME);
+      card.code = cardCode(token, await schoolAbbr(id, school.name || SCHOOL_NAME));
       const temp = document.createElement("div");
       new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
       const qr = temp.querySelector("canvas");
@@ -1131,6 +1131,7 @@ async function drawCard(side, p, school, qr, style = savedStyle(school)) {
     if (p.code) text(p.code, q + 140, 566, 23, dark, 280, "center");
     text(title.toUpperCase() + " DIGITAL CARD", 505, 619, 22, "#fff", 950, "center");
   }
+  brandCard(x);
   return c;
 }
 
@@ -1359,10 +1360,29 @@ async function drawClassic(side, p, school, qr) {
 
     text(title.toUpperCase() + " DIGITAL CARD", 505, 628, 23, "#fff", 950, 900, "center");
   }
+  brandCard(x);
   return c;
 }
+// ZENTIQ mark, under the "Genuine digital card" label on both sides of every design
+function brandCard(x) {
+  x.save();
+  x.fillStyle = "#fff"; x.strokeStyle = GOLD; x.lineWidth = 3;
+  x.beginPath(); x.roundRect(810, 91, 180, 44, 10); x.fill(); x.stroke();
+  x.fillStyle = NAVY; x.textAlign = "center"; x.font = "900 27px " + FONT;
+  x.fillText("ZENTIQ", 900, 123, 160);
+  x.restore();
+}
 // Printed code, taken from the card's random token
-const cardCode = (token, title) => title.split(/\s+/).map(w => w[0]).join("").toUpperCase() + "-" + token.slice(0, 4).toUpperCase() + "-" + token.slice(4, 8).toUpperCase();
+const cardCode = (token, abbr) => ["ZENTIQ", abbr, token.slice(0, 4), token.slice(4, 8)].join("-").toUpperCase();
+// the school's saved abbreviation (also needed by visitors who scan and are not logged in), or its initials
+async function schoolAbbr(id, name) {
+  let saved = id ? schoolCodes[id] : SCHOOL_CODE;
+  if (!saved) {
+    const main = await schoolDoc("").get();
+    saved = main.exists && main.data().schoolCodes?.[id];
+  }
+  return (saved || name.split(/\s+/).map(w => w[0]).join("")).replace(/[^a-z0-9]/gi, "");
+}
 function save(href, name) {
   const a = document.createElement("a"); a.href = href; a.download = name;
   document.body.append(a); a.click(); a.remove();
@@ -1393,8 +1413,9 @@ async function verify(token) {
       const motto = school.name ? school.motto : MOTTO;
       if (motto) head.append(el("p", "", motto));
       if (p.photo) body.append(picture(p.photo, "cv-photo", "Photo of " + p.name));
+      if (cert.data().serial) body.append(el("p", "big", cert.data().serial));
       body.append(el("h2", "", p.name));
-      [["Certificate", cert.data().title || "Certificate of " + (cert.data().kind || "Completion")], ...[["Training programme", "programme"], ["Organised by", "organiser"], ["Facilitator", "facilitator"], ["Duration", "duration"], ["Training hours", "hours"], ["Commenced", "started"], ["Completed", "completed"]].map(([label, field]) => [label, cert.data().training?.[field]]), [p.type === "Staff" ? "Role" : "Level completed", cert.data().label || LEVELS[level][0]], [p.type === "Staff" ? "Year" : "Academic year", cert.data().year], [p.type === "Staff" ? "Staff No" : "Registration No", p.number], ["Award", cert.data().honour], ["Class position", cert.data().position], ["Teacher’s comment", cert.data().comment], ["Certificate No", cert.data().serial], ["Date of issue", cert.data().issuedOn], ["Gender", (p.gender || "").toUpperCase()]]
+      [["Certificate", cert.data().title || "Certificate of " + (cert.data().kind || "Completion")], ...[["Training programme", "programme"], ["Organised by", "organiser"], ["Facilitator", "facilitator"], ["Duration", "duration"], ["Training hours", "hours"], ["Commenced", "started"], ["Completed", "completed"]].map(([label, field]) => [label, cert.data().training?.[field]]), [p.type === "Staff" ? "Role" : "Level completed", cert.data().label || LEVELS[level][0]], [p.type === "Staff" ? "Year" : "Academic year", cert.data().year], [p.type === "Staff" ? "Staff No" : "Registration No", p.number], ["Award", cert.data().honour], ["Class position", cert.data().position], ["Teacher’s comment", cert.data().comment], ["Date of issue", cert.data().issuedOn], ["Gender", (p.gender || "").toUpperCase()]]
         .forEach(([label, value]) => { if (value) list.append(el("dt", "", label), el("dd", "", value)); });
       const d = cert.data();
       if (d.reason) body.append(el("p", "", "This certificate is presented to " + p.name + " " + d.reason + " " + (d.training ? d.training.programme : (d.label || LEVELS[level][0]) + ", " + d.year) + "."));
@@ -1414,7 +1435,7 @@ async function verify(token) {
     }
     const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
-    p.code = cardCode(token, school.name || SCHOOL_NAME);
+    p.code = cardCode(token, await schoolAbbr(p.school, school.name || SCHOOL_NAME));
     const temp = document.createElement("div");
     new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
     const qr = temp.querySelector("canvas");
@@ -1430,8 +1451,8 @@ async function verify(token) {
     const status = document.createElement("p"); status.className = "big";
     status.textContent = !p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < today ? "❌ ID EXPIRED" : "✅ AUTHENTIC — VALID ID";
     document.querySelector("header").hidden = true;
-    const code = document.createElement("p"); code.className = "big"; code.textContent = "Card code: " + p.code;
-    $("verify").replaceChildren(genuine, status, code, front, back); say("");
+    const code = document.createElement("p"); code.className = "big"; code.textContent = p.code;
+    $("verify").replaceChildren(code, genuine, status, front, back); say("");
     // Only a logged-in admin gets extra buttons
     const stop = auth.onAuthStateChanged(async user => {
       if (!user) return;
@@ -1546,7 +1567,7 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   const staff = s.cardtype === "Staff";
   const found = await schoolDoc(s.school).get(), school = found.exists ? found.data() : {};
   const kind = staff ? award || "Appreciation" : $("certType").value, honour = staff ? "" : $("certHonour").value;
-  let serial = cardCode(s.verifytoken, school.name || SCHOOL_NAME) + "-" + (level + 1);
+  let serial = cardCode(s.verifytoken, await schoolAbbr(s.school, school.name || SCHOOL_NAME)) + "-" + (level + 1);
   const issuedOn = ($("certDate").value ? new Date($("certDate").value + "T12:00") : new Date()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const val = id => $(id).value.trim(), longDate = v => v ? new Date(v + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
   const title = val("trTitle"), programme = val("trProgramme");
