@@ -347,15 +347,61 @@ function choicePicker(text, choices, value, empty) {
   return wrap;
 }
 const levelPicker = value => choicePicker("Level shown on card", LEVEL_CHOICES, value, "Automatic (from class)");
+// Ready-made sections and classes for "Class taught". Changes to the list are remembered on this device.
+const SECTION_GROUPS = {
+  "Early years": ["Daycare", "Kindergarten", "Pre-Primary", "Nursery", "Baby Class", "Middle Class", "Top Class"],
+  "Primary": ["Primary", "Lower Primary", "Upper Primary", "P1", "P2", "P3", "P4", "P5", "P6", "P7"],
+  "Secondary": ["Secondary", "O Level", "S1", "S2", "S3", "S4", "A Level", "S5", "S6"],
+  "Teacher training": ["PTC", "TTC", "NTC", "Early Childhood Teacher Training"],
+  "Health": ["Nursing School", "Midwifery School", "Medical School", "Clinical Medicine", "Pharmacy School", "Laboratory Training"],
+  "Technical and vocational": ["TVET", "Vocational Training", "Technical Institute", "Agricultural School", "Hospitality and Tourism", "Business School", "ICT Training", "Arts and Design", "Aviation School", "Driving School", "Apprenticeship"],
+  "Higher education": ["College", "Institute", "Polytechnic", "University", "Certificate Programme", "Diploma Programme", "Degree Programme", "Postgraduate", "Masters", "PhD", "Law School"],
+  "Other": ["Special Needs", "Adult Education", "Language School", "Religious Studies", "Foundation Programme"]
+};
+const sectionEdits = () => { try { const v = JSON.parse(localStorage.getItem("zentiq-sections")); return { own: v?.own || [], hidden: v?.hidden || [] }; } catch { return { own: [], hidden: [] }; } };
+function fillSections(select) {
+  const { own, hidden } = sectionEdits();
+  select.replaceChildren(new Option("Choose a section or class…", ""), ...Object.entries({ "My own": own, ...SECTION_GROUPS }).map(([title, list]) => {
+    const group = document.createElement("optgroup"); group.label = title;
+    list.filter(v => !hidden.includes(v)).forEach(v => group.append(new Option(v, v)));
+    return group;
+  }).filter(g => g.children.length));
+}
+function keepSections(edits) {
+  try { localStorage.setItem("zentiq-sections", JSON.stringify(edits)); } catch { say("This browser couldn't save your list."); }
+  document.querySelectorAll("select.sectionPick").forEach(fillSections);
+}
+function sectionTool(input) {
+  const wrap = el("div"), pick = el("select", "sectionPick"), tools = el("div", "tools");
+  pick.setAttribute("aria-label", "Section or class");
+  fillSections(pick);
+  pick.onchange = () => { if (pick.value) input.value = pick.value; pick.value = ""; };
+  const act = (text, action) => { const b = button(text, () => {
+    const typed = input.value.trim();
+    if (!typed) return say("Type or choose a section first.");
+    action(typed, sectionEdits());
+  }); b.type = "button"; return b; };
+  tools.append(
+    act("➕ Add to list", (v, e) => { const ready = Object.values(SECTION_GROUPS).flat().includes(v);
+      keepSections({ own: ready || e.own.includes(v) ? e.own : [v, ...e.own], hidden: e.hidden.filter(h => h !== v) }); say(v + " is in your list."); }),
+    act("🗑 Remove from list", (v, e) => { keepSections({ own: e.own.filter(o => o !== v), hidden: [...new Set([...e.hidden, v])] }); input.value = ""; say(v + " removed from your list."); }));
+  const reset = button("↺ Restore full list", () => { keepSections({ own: sectionEdits().own, hidden: [] }); say("List restored."); });
+  reset.type = "button";
+  tools.append(reset);
+  wrap.append(pick, tools);
+  return wrap;
+}
 function dutyRow(text, duty, info) {
   const pick = choicePicker(text, DUTY_CHOICES, duty, "None");
   const detail = el("input"); detail.maxLength = 30; detail.value = info;
   detail.setAttribute("aria-label", text + ": class, subject or department");
+  const sections = sectionTool(detail);
   const hint = () => {
     detail.hidden = !pick.select.value;
-    detail.placeholder = /class teacher/i.test(pick.select.value) ? "Class taught (optional), e.g. P4 Light" : "Subject, department or area (optional)";
+    sections.hidden = pick.select.value !== "Class Teacher";
+    detail.placeholder = /class teacher/i.test(pick.select.value) ? "Class taught (optional). You can edit, e.g. P4 Light" : "Subject, department or area (optional)";
   };
-  pick.select.addEventListener("change", hint); hint(); pick.append(detail);
+  pick.select.addEventListener("change", hint); hint(); pick.append(sections, detail);
   const read = pick.read;
   pick.read = () => { const duty = read(); return { duty, info: duty ? detail.value.trim() : "" }; };
   return pick;
