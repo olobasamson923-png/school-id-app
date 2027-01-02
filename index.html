@@ -249,7 +249,7 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 // ===== DEFAULT / MAIN SCHOOL DETAILS =====
 const SCHOOL_NAME = "Brilliant School";
@@ -617,7 +617,7 @@ async function downloadAllCards(records, preview) {
       const { token, card } = await publish(s, {}, false);
       card.code = cardCode(token, await schoolAbbr(id, school.name || SCHOOL_NAME));
       const temp = document.createElement("div");
-      new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+      new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.L });
       const qr = temp.querySelector("canvas");
       const drawn = [await drawCard("front", card, school, qr), await drawCard("back", card, school, qr)];
       const sides = drawn.map(c => c.toDataURL("image/jpeg", 0.92));
@@ -1053,7 +1053,7 @@ async function publish(s, changes = {}, reload = true) {
 }
 function drawQR(box, s) {
   const temp = document.createElement("div");
-  new QRCode(temp, { text: location.origin + location.pathname + "?v=" + s.verifytoken, width: 500, height: 500, correctLevel: QRCode.CorrectLevel.M });
+  new QRCode(temp, { text: location.origin + location.pathname + "?v=" + s.verifytoken, width: 500, height: 500, correctLevel: QRCode.CorrectLevel.L });
   const c = document.createElement("canvas"); c.width = c.height = 580;
   const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 580, 580);
   x.drawImage(temp.querySelector("canvas"), 40, 40);
@@ -1512,6 +1512,10 @@ async function verify(token) {
     if (!d.exists) return say("NOT FOUND: this is not a valid school ID.");
     const p = d.data();
     const level = new URLSearchParams(location.search).get("cert");
+    if (level === null) {
+      const t = new Date(), day = new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      say((!p.active ? "❌ ID REVOKED" : p.expiry && p.expiry < day ? "❌ ID EXPIRED" : "✅ AUTHENTIC — VALID ID") + ": " + p.name + ". Loading card...");
+    }
     const cert = level === null ? null : await db.collection("verify").doc("cert-" + token + "-" + level + (new URLSearchParams(location.search).get("k") ? "-" + new URLSearchParams(location.search).get("k") : "")).get({ source: "server" });
     if (cert && (!cert.exists || !LEVELS[level])) return say("NOT FOUND: the school has no record of this certificate.");
     const found = await schoolDoc(p.school).get();
@@ -1553,7 +1557,7 @@ async function verify(token) {
     if (document.fonts) await Promise.all([700, 800, 900].map(w => document.fonts.load(w + " 20px Montserrat"))).catch(() => {});
     p.code = cardCode(token, await schoolAbbr(p.school, school.name || SCHOOL_NAME));
     const temp = document.createElement("div");
-    new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+    new QRCode(temp, { text: location.origin + location.pathname + "?v=" + token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.L });
     const qr = temp.querySelector("canvas");
     const front = await drawCard("front", p, school, qr), back = await drawCard("back", p, school, qr);
     front.className = back.className = "side";
@@ -1696,7 +1700,7 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   if (level === OTHER) label = staff ? role || s.position || "Staff Member" : s["class"];
   if (!sample) await record.set({ year, label, honour, serial, issuedOn, kind, position, comment, title, training });
   const holder = document.createElement("div");
-  new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken + "&cert=" + level + "&k=" + key, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+  new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken + "&cert=" + level + "&k=" + key, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.L });
   const qr = holder.querySelector("canvas");
   const facilitator = training?.facilitator, teacher = staff || facilitator ? null : teacherOf(s);
   const signFile = facilitator && $("trSign").files[0], facilitatorSign = signFile ? await fit(signFile) : "";
