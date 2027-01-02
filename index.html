@@ -353,7 +353,7 @@ function dutyRow(text, duty, info) {
   detail.setAttribute("aria-label", text + ": class, subject or department");
   const hint = () => {
     detail.hidden = !pick.select.value;
-    detail.placeholder = /class teacher/i.test(pick.select.value) ? "Class taught, e.g. P4 Light" : "Subject, department or area (optional)";
+    detail.placeholder = /class teacher/i.test(pick.select.value) ? "Class taught (optional), e.g. P4 Light" : "Subject, department or area (optional)";
   };
   pick.select.addEventListener("change", hint); hint(); pick.append(detail);
   const read = pick.read;
@@ -1015,7 +1015,6 @@ function editForm(s) {
       FIELDS.forEach(([k]) => values[k] = k === "studentPhone" || k === "class" ? inputs[k].read() : inputs[k].value.trim());
       const staffCard = values.cardType === "Staff";
       const role = staffCard ? duty.read() : { duty: "", classled: "", dutyinfo: "", duty2: "", duty2info: "" };
-      if ([role.duty, role.duty2].includes("Class Teacher") && !role.classled) return say("Enter the class taught, or choose another responsibility.");
       const changes = { position: position.value.trim(), ...role, level: staffCard ? "" : level.read(), issued: issued.value, expiry: expiry.value, emergency: emergency.value.trim(), blood: blood.value.trim().toUpperCase() };
       if (photo.files[0]) changes.photo = await shrink(photo.files[0]);
       if (signature.files[0]) changes.signature = await fit(signature.files[0]);
@@ -2272,7 +2271,6 @@ $("addBtn").onclick = async () => {
   const staffCard = data.cardType === "Staff";
   Object.assign(data, staffCard ? addDutyPick.read() : { duty: "", classled: "", dutyinfo: "", duty2: "", duty2info: "" });
   data.level = staffCard ? "" : addLevelPick.read();
-  if ([data.duty, data.duty2].includes("Class Teacher") && !data.classled) return say("Enter the class taught, or choose another responsibility.");
   $("addBtn").disabled = true;
   busy("Saving...");
   try {
