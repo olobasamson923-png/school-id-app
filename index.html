@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Crimson+Text:ital,wght@1,700&family=Libre+Baskerville:ital@1&family=EB+Garamond:ital,wght@1,700&family=Parisienne&family=Pinyon+Script&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=EB+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Merriweather:ital,wght@0,400;0,700;1,400;1,700&family=Philosopher:ital,wght@0,400;0,700;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Courgette&family=Marcellus&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Great+Vibes&family=Playfair+Display:ital,wght@1,700&display=swap">
-<title>School Digital ID</title>
+<title>ZENTIQ Digital ID</title>
 <style>
 :root{--ink:#14284b;--paper:#eef2f8;--card:#fff;--gold:#f2b705;--line:#c9d3e3}
 *{box-sizing:border-box}
@@ -64,7 +64,7 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
 </style>
 </head>
 <body>
-<header><img id="systemLogo" alt="School logo"><h1>School Digital ID</h1></header>
+<header><img id="systemLogo" alt="School logo"><h1>ZENTIQ Digital ID</h1></header>
 <main>
 <div id="busy" role="status" hidden><i></i><span id="busyText"></span></div>
 <p id="msg" role="status"></p>
@@ -153,6 +153,16 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
     <summary>Certificates</summary>
     <label>Academic year <input id="certYear" type="text" inputmode="text" maxlength="11" placeholder="2026 or 2026-2027"></label>
     <label>Date of issue <input id="certDate" type="date"></label>
+    <p><strong>Training details</strong> (leave the programme blank for ordinary certificates)</p>
+    <label>Certificate title <input id="trTitle" maxlength="70" placeholder="e.g. Certificate of Professional Development"></label>
+    <label>Training programme or subject <input id="trProgramme" maxlength="80"></label>
+    <label>Training institution or organising body <input id="trBody" maxlength="70"></label>
+    <label>Facilitator's name <input id="trFacilitator" maxlength="50"></label>
+    <label>Facilitator's signature <input id="trSign" type="file" accept="image/*"></label>
+    <label>Training duration <input id="trDuration" maxlength="30" placeholder="e.g. 5 days"></label>
+    <label>Training hours <input id="trHours" type="number" min="1" step="0.5"></label>
+    <label>Date of commencement <input id="trStart" type="date"></label>
+    <label>Date of completion <input id="trEnd" type="date"></label>
     <p><strong>Certificate style</strong></p>
     <label>Style for <select id="styleGroup"><option value="students">Students</option><option value="staff">Staff</option></select></label>
     <label>Certificate design <select id="certDesign"></select></label>
@@ -239,7 +249,7 @@ const MOTTO = "Knowledge is Power";
 const VALUES = "DISCIPLINE  •  QUALITY  •  HARDWORKING";
 // ============================================
 const $ = id => document.getElementById(id);
-document.title = document.querySelector("header h1").textContent = SCHOOL_NAME + " Digital ID";
+document.title = document.querySelector("header h1").textContent = SCHOOL_NAME + " · ZENTIQ";
 const say = text => $("msg").textContent = text;
 if (!window.firebase) { say("Couldn't load Firebase. Check your internet and reload."); throw new Error("Firebase not loaded"); }
 firebase.initializeApp({
@@ -1368,7 +1378,7 @@ async function verify(token) {
     if (cert && (!cert.exists || !LEVELS[level])) return say("NOT FOUND: the school has no record of this certificate.");
     const found = await schoolDoc(p.school).get();
     const school = found.exists ? found.data() : {};
-    document.title = document.querySelector("header h1").textContent = (school.name || SCHOOL_NAME) + " Digital ID";
+    document.title = document.querySelector("header h1").textContent = (school.name || SCHOOL_NAME) + " · ZENTIQ";
     // A certificate scan shows only the certificate confirmation, never the ID card
     if (cert) {
       const name = (school.name || SCHOOL_NAME).toUpperCase();
@@ -1382,10 +1392,10 @@ async function verify(token) {
       if (motto) head.append(el("p", "", motto));
       if (p.photo) body.append(picture(p.photo, "cv-photo", "Photo of " + p.name));
       body.append(el("h2", "", p.name));
-      [["Certificate", "Certificate of " + (cert.data().kind || "Completion")], [p.type === "Staff" ? "Role" : "Level completed", cert.data().label || LEVELS[level][0]], [p.type === "Staff" ? "Year" : "Academic year", cert.data().year], [p.type === "Staff" ? "Staff No" : "Registration No", p.number], ["Award", cert.data().honour], ["Class position", cert.data().position], ["Teacher’s comment", cert.data().comment], ["Certificate No", cert.data().serial], ["Date of issue", cert.data().issuedOn], ["Gender", (p.gender || "").toUpperCase()]]
+      [["Certificate", cert.data().title || "Certificate of " + (cert.data().kind || "Completion")], ...[["Training programme", "programme"], ["Organised by", "organiser"], ["Facilitator", "facilitator"], ["Duration", "duration"], ["Training hours", "hours"], ["Commenced", "started"], ["Completed", "completed"]].map(([label, field]) => [label, cert.data().training?.[field]]), [p.type === "Staff" ? "Role" : "Level completed", cert.data().label || LEVELS[level][0]], [p.type === "Staff" ? "Year" : "Academic year", cert.data().year], [p.type === "Staff" ? "Staff No" : "Registration No", p.number], ["Award", cert.data().honour], ["Class position", cert.data().position], ["Teacher’s comment", cert.data().comment], ["Certificate No", cert.data().serial], ["Date of issue", cert.data().issuedOn], ["Gender", (p.gender || "").toUpperCase()]]
         .forEach(([label, value]) => { if (value) list.append(el("dt", "", label), el("dd", "", value)); });
       const d = cert.data();
-      if (d.reason) body.append(el("p", "", "This certificate is presented to " + p.name + " " + d.reason + " " + (d.label || LEVELS[level][0]) + ", " + d.year + "."));
+      if (d.reason) body.append(el("p", "", "This certificate is presented to " + p.name + " " + d.reason + " " + (d.training ? d.training.programme : (d.label || LEVELS[level][0]) + ", " + d.year) + "."));
       body.append(list);
       const style = el("style", "", `.cv{background:#fff;color:#0f2042;border:3px solid #c9a227;border-radius:16px;overflow:hidden;text-align:center;box-shadow:0 10px 30px #0f204233}
 .cv-head{background:#0f2042;color:#fff;padding:20px 14px;border-bottom:6px solid #c9a227}.cv-head h1{margin:8px 0 2px;font-size:1.35rem;color:#f3dc8e}.cv-head p{margin:0;font-style:italic}
@@ -1394,7 +1404,7 @@ async function verify(token) {
 .cv-body{padding:18px 16px}.cv-photo{width:130px;height:150px;object-fit:cover;border:4px solid #c9a227;border-radius:12px}.cv-body h2{margin:10px 0 14px;font-size:1.4rem}
 .cv dl{display:grid;grid-template-columns:auto 1fr;margin:0;text-align:left}.cv dt,.cv dd{margin:0;padding:9px 4px;border-top:1px solid #e6dcc0}.cv dt{color:#5a6880}.cv dd{font-weight:700;text-align:right}
 .cv-foot{background:#faf5e6;padding:12px;font-size:.85rem}`);
-      const foot = el("div", "cv-foot", "Verified from the official records of " + (school.name || SCHOOL_NAME) + " on " + new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + ".");
+      const foot = el("div", "cv-foot", "Verified from the official records of " + (school.name || SCHOOL_NAME) + " on " + new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + " through ZENTIQ.");
       if (school.contactNumber) foot.append(el("div", "", "School contact: " + school.contactNumber));
       card.append(head, el("div", "cv-ok", "✓ THIS CERTIFICATE IS AUTHENTIC"), body, foot);
       $("verify").replaceChildren(style, card);
@@ -1533,17 +1543,25 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   const style = styles[s.cardtype === "Staff" ? "staff" : "students"];
   const staff = s.cardtype === "Staff";
   const found = await schoolDoc(s.school).get(), school = found.exists ? found.data() : {};
-  const kind = staff ? award || "Appreciation" : $("certType").value, honour = staff ? "" : $("certHonour").value, serial = cardCode(s.verifytoken, school.name || SCHOOL_NAME) + "-" + (level + 1);
+  const kind = staff ? award || "Appreciation" : $("certType").value, honour = staff ? "" : $("certHonour").value;
+  let serial = cardCode(s.verifytoken, school.name || SCHOOL_NAME) + "-" + (level + 1);
   const issuedOn = ($("certDate").value ? new Date($("certDate").value + "T12:00") : new Date()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  const key = kind.replace(/\W+/g, "-"), record = db.collection("verify").doc("cert-" + s.verifytoken + "-" + level + "-" + key);
+  const val = id => $(id).value.trim(), longDate = v => v ? new Date(v + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+  const title = val("trTitle"), programme = val("trProgramme");
+  const training = programme ? { programme, organiser: val("trBody"), facilitator: val("trFacilitator"), duration: val("trDuration"), hours: val("trHours"), started: longDate(val("trStart")), completed: longDate(val("trEnd")) } : null;
+  // each training gets its own record and serial number, so a later one does not overwrite it
+  const trainingId = training ? [...(programme + "|" + val("trStart") + "|" + val("trEnd"))].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7).toString(36).toUpperCase() : "";
+  if (trainingId) serial += "-" + trainingId;
+  const key = kind.replace(/\W+/g, "-") + (trainingId && "-" + trainingId), record = db.collection("verify").doc("cert-" + s.verifytoken + "-" + level + "-" + key);
   let [label, color] = LEVELS[level];
   if (level === OTHER) label = staff ? role || s.position || "Staff Member" : s["class"];
-  if (!sample) await record.set({ year, label, honour, serial, issuedOn, kind, position, comment });
+  if (!sample) await record.set({ year, label, honour, serial, issuedOn, kind, position, comment, title, training });
   const holder = document.createElement("div");
   new QRCode(holder, { text: location.origin + location.pathname + "?v=" + s.verifytoken + "&cert=" + level + "&k=" + key, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
   const qr = holder.querySelector("canvas");
-  const teacher = staff ? null : teacherOf(s);
-  const [logo, stamp, head, photo, sign] = await Promise.all([school.logo, school.stamp, school.headSign, s.photo, staff ? school.adminSign : teacher?.signature].map(loadImg));
+  const facilitator = training?.facilitator, teacher = staff || facilitator ? null : teacherOf(s);
+  const signFile = facilitator && $("trSign").files[0], facilitatorSign = signFile ? await fit(signFile) : "";
+  const [logo, stamp, head, photo, sign] = await Promise.all([school.logo, school.stamp, school.headSign, s.photo, facilitator ? facilitatorSign : staff ? school.adminSign : teacher?.signature].map(loadImg));
   const [dark, shades, tint, edge, pattern] = DESIGNS[style.design] || DESIGNS["Classic Navy"];
   const c = document.createElement("canvas"); c.width = 2339; c.height = 1654;
   const x = c.getContext("2d"), mid = 1169, SERIF = "Georgia, 'Times New Roman', serif", INK = "#14213d", GOLD2 = "#a8842c";
@@ -1627,19 +1645,28 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   put(school.name ? school.motto || "" : MOTTO, mid, 345, 52, "#fff", BODY, "italic 600", 1200);
   x.fillStyle = gold; x.beginPath(); x.arc(mid, 455, 70, 0, 7); x.fill();
   put(icon, mid, 480, 76, NAVY, BODY);
-  put("CERTIFICATE", mid, 620, 126, NAVY, TITLE, "900");
-  x.fillStyle = color; x.beginPath();
-  [[760, 642], [1578, 642], [1540, 679], [1578, 716], [760, 716], [798, 679]].forEach(([a, b]) => x.lineTo(a, b)); x.fill();
-  put("OF " + kind.toUpperCase(), mid, 695, 48, "#fff", TITLE, "700", 700);
+  put(title ? title.toUpperCase() : "CERTIFICATE", mid, 620, 126, NAVY, TITLE, "900");
+  if (!title) {
+    x.fillStyle = color; x.beginPath();
+    [[760, 642], [1578, 642], [1540, 679], [1578, 716], [760, 716], [798, 679]].forEach(([a, b]) => x.lineTo(a, b)); x.fill();
+    put("OF " + kind.toUpperCase(), mid, 695, 48, "#fff", TITLE, "700", 700);
+  }
   put("This certificate is proudly presented to", mid, 780, 48, NAVY, BODY, "italic 600");
-  put(name, mid, 912, nameSize, "#8a6514", NAMEFONT, nameStyle);
-  line(mid, 945, 1200, gold, 6);
-  put((staff ? "Staff No: " : "Registration No: ") + s.admissionnumber, mid, 995, 38, NAVY, BODY, "600");
-  const reason = { Completion: "for successfully completing", Achievement: "for outstanding achievement in", Merit: "in recognition of merit in", Participation: "for active participation in", Graduation: "for successfully graduating from", "Sports Excellence": "for excellence in sports while in", "Creative Arts": "for creativity and talent while in", Leadership: "for inspiring leadership while in", "Good Conduct": "for exemplary conduct while in", "Perfect Attendance": "for perfect attendance while in", "Science and Innovation": "for excellence in science while in", "Mathematics": "for excellence in mathematics while in", "Reading and Writing": "for excellence in reading and writing while in", "Public Speaking": "for confident public speaking while in", "Computer Skills": "for excellent computer skills while in", "Community Service": "for dedicated community service while in", "Environmental Care": "for caring for the environment while in", "Improvement": "for remarkable improvement while in" }[kind] || STAFF_AWARDS[kind]?.[0];
+  put(name, mid, training ? 895 : 912, nameSize, "#8a6514", NAMEFONT, nameStyle);
+  line(mid, training ? 925 : 945, 1200, gold, 6);
+  put((staff ? "Staff No: " : "Registration No: ") + s.admissionnumber, mid, training ? 968 : 995, 38, NAVY, BODY, "600");
+  const reason = training ? "for successfully taking part in the training programme" : { Completion: "for successfully completing", Achievement: "for outstanding achievement in", Merit: "in recognition of merit in", Participation: "for active participation in", Graduation: "for successfully graduating from", "Sports Excellence": "for excellence in sports while in", "Creative Arts": "for creativity and talent while in", Leadership: "for inspiring leadership while in", "Good Conduct": "for exemplary conduct while in", "Perfect Attendance": "for perfect attendance while in", "Science and Innovation": "for excellence in science while in", "Mathematics": "for excellence in mathematics while in", "Reading and Writing": "for excellence in reading and writing while in", "Public Speaking": "for confident public speaking while in", "Computer Skills": "for excellent computer skills while in", "Community Service": "for dedicated community service while in", "Environmental Care": "for caring for the environment while in", "Improvement": "for remarkable improvement while in" }[kind] || STAFF_AWARDS[kind]?.[0];
   if (!sample) await record.set({ reason }, { merge: true });
-  put(reason, mid, 1060, 46, NAVY, BODY, "italic 600");
-  put(label.toUpperCase(), mid, 1140, 80, color, TITLE, "900", 1100);
-  put((staff ? "Year " : "Academic Year ") + year + (position ? "  •  Class position: " + position : ""), mid, 1205, 48, NAVY, BODY, "600");
+  put(reason, mid, training ? 1022 : 1060, 46, NAVY, BODY, "italic 600");
+  if (training) {
+    const dates = training.started && training.completed ? training.started + " to " + training.completed : training.started ? "Commenced " + training.started : training.completed && "Completed " + training.completed;
+    put(programme.toUpperCase(), mid, 1095, 70, color, TITLE, "900", 1200);
+    put([training.organiser && "Organised by " + training.organiser, facilitator && "Facilitator: " + facilitator].filter(Boolean).join("  •  "), mid, 1143, 36, NAVY, BODY, "600", 1300);
+    put([dates, training.duration && "Duration: " + training.duration, training.hours && training.hours + " hours"].filter(Boolean).join("  •  "), mid, 1188, 36, NAVY, BODY, "600", 1300);
+  } else {
+    put(label.toUpperCase(), mid, 1140, 80, color, TITLE, "900", 1100);
+    put((staff ? "Year " : "Academic Year ") + year + (position ? "  •  Class position: " + position : ""), mid, 1205, 48, NAVY, BODY, "600");
+  }
   // event emblems: sunburst, ribbons and laurel around the picture for this certificate type
   const dot = (fill, a, b, r) => { x.fillStyle = fill; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
   const shape = (fill, points) => { x.fillStyle = fill; x.beginPath(); points.forEach(([a, b]) => x.lineTo(a, b)); x.fill(); };
@@ -1668,22 +1695,23 @@ async function drawCert(s, level, year, { position = "", comment = "", role = ""
   text(staff ? "Scan to verify staff" : "Scan to verify student", mid, 1518, 28, INK, "italic", 360);
   line(560, 1400, 520, INK, 3); line(1779, 1400, 620, INK, 3);
   image(sign, 560, 1335, 340, 125);
-  if (teacher) text(teacher.studentname, 560, 1450, 36, INK, "bold", 520);
-  text(staff ? "Administrator's Signature" : signTitle(s, level), 560, 1500, 34, INK, "italic", 520);
+  if (facilitator || teacher) text(facilitator || teacher.studentname, 560, 1450, 36, INK, "bold", 520);
+  text(facilitator ? "Facilitator's Signature" : staff ? "Administrator's Signature" : signTitle(s, level), 560, 1500, 34, INK, "italic", 520);
   image(head, 1830, 1335, 340, 125); image(stamp, 1580, 1315, 220, 160);
   if (!school.name) text(DIRECTOR, 1779, 1450, 40, INK, "bold", 640);
   text("School Director", 1779, 1500, 34, INK, "italic");
   // award line, gold seal, serial number, issue date and security microtext
   const remark = [honour && "★ " + honour + " ★", comment && "“" + comment + "”"].filter(Boolean).join("   ");
-  if (remark) put(remark, mid, 1243, 40, color, TITLE, "700", 900);
+  if (remark) put(remark, mid, training ? 1232 : 1243, training ? 34 : 40, color, TITLE, "700", 900);
   x.fillStyle = gold;
   x.beginPath(); for (let i = 0; i < 48; i++) { const t = i * Math.PI / 24, r = i % 2 ? 78 : 92; x.lineTo(937 + r * Math.cos(t), 1365 + r * Math.sin(t)); } x.fill();
   x.fillStyle = NAVY; x.beginPath(); x.arc(937, 1365, 65, 0, 7); x.fill();
   put("★", 937, 1350, 40, "#fff", BODY); put("OFFICIAL", 937, 1383, 21, "#fff", TITLE, "700", 110); put("SEAL", 937, 1408, 21, "#fff", TITLE, "700", 110);
   put("Certificate No: " + serial, 560, 1545, 28, NAVY, BODY, "700", 520);
   put("Date of issue: " + issuedOn, 1779, 1545, 28, NAVY, BODY, "700", 520);
+  put("Generated through ZENTIQ", mid, 1548, 26, NAVY, BODY, "700", 360);
   x.font = "700 13px sans-serif"; x.fillStyle = NAVY; x.textAlign = "center";
-  x.fillText((schoolName(s.school).toUpperCase() + " • ORIGINAL • ").repeat(30).slice(0, 220), mid, 1576, 2000);
+  x.fillText((schoolName(s.school).toUpperCase() + " • ZENTIQ • ORIGINAL • ").repeat(30).slice(0, 220), mid, 1576, 2000);
   return c;
 }
 async function saveCerts(list, year, file, preview) {
@@ -1692,6 +1720,7 @@ async function saveCerts(list, year, file, preview) {
   year = year.replace(/\s+/g, "").replace(/[\u2013\u2014\/]/g, "-");
   if (!/^\d{4}(-\d{4})?$/.test(year)) return say("Enter the academic year like 2027 or 2026-2027.");
   if (!list.length) return say("No students with a class are shown.");
+  if ($("trProgramme").value.trim() && $("trStart").value && $("trEnd").value && $("trEnd").value < $("trStart").value) return say("The completion date is before the commencement date.");
   const bad = list.find(([s]) => !partsOf(s)[0] || !s.admissionnumber);
   if (bad) return say("Add the name and registration number first: " + (bad[0].studentname || bad[0].admissionnumber || "a record with no name") + ". Open Edit information and save.");
   const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -1882,7 +1911,7 @@ const exportRows = rows => {
 $("exportCsvBtn").onclick = () => exportRows(displayedRecords());
 $("backupBtn").onclick = () => {
   if (!students.length) return say("There are no records to back up.");
-  const backup = { product:"School Digital ID", exportedAt:new Date().toISOString(), schools, records:students.map(s => ({...s.raw, _documentId:s.ref.id})) };
+  const backup = { product:"ZENTIQ Digital ID", exportedAt:new Date().toISOString(), schools, records:students.map(s => ({...s.raw, _documentId:s.ref.id})) };
   downloadData(JSON.stringify(backup, null, 2), "school-digital-id-backup-" + new Date().toISOString().slice(0,10) + ".json", "application/json");
   say("Full JSON backup downloaded. Keep it in a secure location.");
 };
