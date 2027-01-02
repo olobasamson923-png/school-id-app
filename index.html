@@ -61,6 +61,8 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
 #certButtons button[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:2px}
 #changeDesign,#changeCert{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:6;width:auto;max-width:47%;padding:11px 12px;font-size:.88rem;border:2px solid var(--gold);border-radius:30px;box-shadow:0 6px 18px #14284b66}
 #changeCert{left:10px}#changeDesign{right:10px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10;display:flex;align-items:center;gap:10px;width:max-content;max-width:90%;padding:11px 18px;border-radius:30px;background:var(--ink);color:#fff;font-weight:600;border:2px solid var(--gold)}
+#toast i{width:18px;height:18px;flex:none;border-radius:50%;border:3px solid #ffffff40;border-top-color:var(--gold);animation:spin .9s linear infinite}
 </style>
 </head>
 <body>
@@ -68,6 +70,7 @@ button{cursor:pointer;border-radius:10px}button:focus-visible,summary:focus-visi
 <main>
 <div id="busy" role="status" hidden><i></i><span id="busyText"></span></div>
 <p id="msg" role="status"></p>
+<div id="toast" role="status" hidden><i></i><span></span></div>
 <section id="verify" hidden></section>
 <section id="login">
   <input id="email" type="email" placeholder="Admin email">
@@ -954,6 +957,21 @@ function button(text, action) {
   const b = document.createElement("button"); b.textContent = text; b.onclick = action; return b;
 }
 const busy = text => { $("busy").hidden = !text; $("busyText").textContent = text || ""; };
+// Small "Saving…" then "Saved" message while design changes are stored
+let saveTurn = 0;
+async function saving(task, done) {
+  const turn = ++saveTurn, box = $("toast");
+  const show = (text, spin) => { box.hidden = false; box.querySelector("i").hidden = !spin; box.querySelector("span").textContent = text; };
+  show("Saving…", true);
+  let result = "✓ " + done;
+  try { await Promise.all([task(), new Promise(r => setTimeout(r, 600))]); }
+  catch (e) { result = "Couldn't save: " + e.message; }
+  if (turn !== saveTurn) return;
+  show(result, false);
+  setTimeout(() => { if (turn === saveTurn) box.hidden = true; }, 2500);
+}
+const saveCertStyles = () => saving(() => schoolDoc("").set({ certStyles: styles }, { merge: true }), "Certificate design saved");
+const saveCardStyle = n => saving(async () => localStorage.setItem(styleKey(await styleSchoolData()), n), STYLES[n][0] + " ID design saved");
 async function run(task, label = "Please wait...") {
   busy(label);
   say("Please wait...");
@@ -1327,7 +1345,7 @@ $("wordSave").onclick = () => run(async () => {
 $("styleButtons").append(...STYLES.map(([name, dark, , ], i) => {
   const b = document.createElement("button"); b.type = "button"; b.textContent = name;
   b.style.background = dark || NAVY; b.style.borderBottom = "6px solid " + (STYLES[i][2] || GOLD);
-  b.onclick = async () => { await previewStyle(i); $("stylePreview").scrollIntoView({ behavior: "smooth" }); };
+  b.onclick = async () => { await saveCardStyle(i); await previewStyle(i); $("stylePreview").scrollIntoView({ behavior: "smooth" }); };
   return b;
 }));
 $("changeDesign").onclick = () => { openTab("Add"); $("styleBox").open = true; $("styleBox").scrollIntoView({ behavior: "smooth" }); };
@@ -1340,9 +1358,8 @@ async function openStyles() {
 $("styleBox").ontoggle = () => { if ($("styleBox").open) openStyles(); };
 $("styleSchool").onchange = async () => { await showWords(); previewStyle(savedStyle(await styleSchoolData())); };
 $("styleSave").onclick = async () => {
-  const school = await styleSchoolData();
-  try { localStorage.setItem(styleKey(school), pickedStyle); } catch (e) { return say("This browser could not save the design."); }
-  $("styleState").textContent = STYLES[pickedStyle][0] + " is saved for printing.";
+  await saveCardStyle(pickedStyle);
+  await previewStyle(pickedStyle);
 };
 
 async function drawClassic(side, p, school, qr) {
@@ -2065,7 +2082,7 @@ function certBox(s) {
   design.removeAttribute("id"); design.setAttribute("aria-label", "Certificate design");
   font.removeAttribute("id"); font.setAttribute("aria-label", "Name font");
   const refresh = () => controls.forEach(([node, key]) => node[prop(key)] = styles[group][key]);
-  controls.forEach(([node, key]) => node.onchange = () => { styles[group][key] = node[prop(key)]; syncStyle(); });
+  controls.forEach(([node, key]) => node.onchange = () => { styles[group][key] = node[prop(key)]; syncStyle(); saveCertStyles(); });
   box.addEventListener("toggle", refresh); refresh();
   const position = el("input"), comment = el("input");
   position.placeholder = "Class position, e.g. 1st (optional)"; position.maxLength = 12;
@@ -2103,7 +2120,7 @@ $("certYear").value = $("pickYear").value = keptYear || new Date().getFullYear()
 $("certYear").onchange = () => setYear($("certYear").value);
 $("pickYear").onchange = () => { setYear($("pickYear").value); run(() => previewCert(pickedCert)); };
 $("styleGroup").onchange = syncStyle;
-Object.entries(STYLE_FIELDS).forEach(([key, id]) => $(id).onchange = () => styles[$("styleGroup").value][key] = $(id)[prop(key)]);
+Object.entries(STYLE_FIELDS).forEach(([key, id]) => $(id).onchange = () => { styles[$("styleGroup").value][key] = $(id)[prop(key)]; saveCertStyles(); });
 syncStyle();
 
 // Certificate picker: tap a design to view it, then save it for students or staff
@@ -2129,21 +2146,20 @@ $("pickFont").innerHTML = $("certFont").innerHTML;
 $("certButtons").append(...Object.entries(DESIGNS).map(([name, [dark, shades]]) => {
   const b = document.createElement("button"); b.type = "button"; b.textContent = name;
   b.style.background = dark; b.style.borderBottom = "6px solid " + shades[1];
-  b.onclick = () => run(async () => { await previewCert(name); $("certPreview").scrollIntoView({ behavior: "smooth" }); });
+  b.onclick = () => run(async () => { await pickCert(name); $("certPreview").scrollIntoView({ behavior: "smooth" }); });
   return b;
 }));
+// Apply the chosen design and font, redraw, and save straight away
+async function pickCert(name) {
+  Object.assign(styles[$("pickGroup").value], { design: name, font: $("pickFont").value });
+  syncStyle(); saveCertStyles();
+  await previewCert(name);
+}
 const showSavedCert = () => { const saved = styles[$("pickGroup").value]; $("pickFont").value = saved.font; return run(() => previewCert(saved.design)); };
 $("certBox").ontoggle = () => { if ($("certBox").open) showSavedCert(); };
 $("pickGroup").onchange = showSavedCert;
-$("pickFont").onchange = () => run(() => previewCert(pickedCert));
-$("certPickSave").onclick = () => run(async () => {
-  const group = $("pickGroup").value;
-  Object.assign(styles[group], { design: pickedCert, font: $("pickFont").value });
-  syncStyle();
-  await schoolDoc("").set({ certStyles: styles }, { merge: true });
-  $("certState").textContent = pickedCert + " saved for " + group + " certificates.";
-  say("Certificate design saved.");
-});
+$("pickFont").onchange = () => run(() => pickCert($("certButtons").querySelector("[aria-pressed=true]")?.textContent || styles[$("pickGroup").value].design));
+$("certPickSave").onclick = () => run(() => pickCert(pickedCert));
 $("changeCert").onclick = () => { openTab("Add"); $("certBox").open = true; $("certBox").scrollIntoView({ behavior: "smooth" }); };
 
 $("styleSaveBtn").onclick = () => run(async () => {
