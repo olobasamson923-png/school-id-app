@@ -578,9 +578,12 @@ function show() {
     const qr = document.createElement("div"); qr.className = "qr";
     card.append(editForm(s),
       button(s.verifytoken ? "Show QR code" : "Create QR code", () => run(async () => {
+        const shown = $("qr-" + s.ref.id);
+        if (shown.firstChild) { shown.replaceChildren(); $("qrbtn-" + s.ref.id).textContent = "Show QR code"; return; }
         if (!s.verifytoken) await publish(s);
         const fresh = students.find(x => x.ref.id === s.ref.id);
-        drawQR(document.getElementById("qr-" + s.ref.id), fresh);
+        drawQR($("qr-" + s.ref.id), fresh);
+        $("qrbtn-" + s.ref.id).textContent = "Hide QR code";
       })),
       button(s.active === "false" ? "Reactivate ID" : "Deactivate ID", () => {
         const off = s.active === "false";
@@ -593,6 +596,7 @@ function show() {
       location.href = "?v=" + fresh.verifytoken + "&view=admin";
     })));
     qr.id = "qr-" + s.ref.id;
+    [...card.children].find(n => /QR code$/.test(n.textContent) && n.tagName === "BUTTON").id = "qrbtn-" + s.ref.id;
     card.append(certBox(s));
     return card;
   });
